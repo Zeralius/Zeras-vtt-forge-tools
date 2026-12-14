@@ -3,7 +3,7 @@
 Whatever's under the heading for a version gets pulled into that version's GitHub release notes,
 so it's worth keeping this up to date.
 
-## Unreleased
+## 1.3.2
 
 - **Temp HP counted once.** dnd5e already adds temp HP to the bar's value, and the numbers added
   it again: 20 HP with 3 temp HP read `26 / 20` instead of `23 / 20`. Only the text was wrong;
