@@ -11,7 +11,7 @@ with a specific system say so.
 
 | Module | Id | System | Version |
 | --- | --- | --- | --- |
-| [HP & AC in Bar](modules/hp-in-bar) | `hp-in-bar` | D&D 5e | 1.3.1 |
+| [HP & AC in Bar](modules/hp-in-bar) | `hp-in-bar` | D&D 5e | 1.3.2 |
 | [Flipside](modules/flipside) | `flipside` | Any | 0.1.0 |
 | [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.2.0 |
 | [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.1.0 |
