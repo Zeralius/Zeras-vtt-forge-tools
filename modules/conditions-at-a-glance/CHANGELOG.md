@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.1.0
 
 - First version. A token HUD button opens a window that puts conditions, spells (Bless, Bane,
   Hex, Slow and more) and your own effects on a creature in one click, and says in plain words
