@@ -15,7 +15,7 @@ with a specific system say so.
 | [Flipside](modules/flipside) | `flipside` | Any | 0.1.0 |
 | [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.2.0 |
 | [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.1.0 |
-| [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | not released yet |
+| [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | 0.1.0 |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
