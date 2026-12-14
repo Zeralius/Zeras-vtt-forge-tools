@@ -3,6 +3,12 @@
 Whatever's under the heading for a version gets pulled into that version's GitHub release notes,
 so it's worth keeping this up to date.
 
+## Unreleased
+
+- **Temp HP counted once.** dnd5e already adds temp HP to the bar's value, and the numbers added
+  it again: 20 HP with 3 temp HP read `26 / 20` instead of `23 / 20`. Only the text was wrong;
+  the actor's HP never changed.
+
 ## 1.3.1
 
 - **The numbers scale with the scene's grid**, like the bars do. On a map with 200 px squares

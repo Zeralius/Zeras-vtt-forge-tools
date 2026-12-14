@@ -183,6 +183,17 @@ test('hp-in-bar: temp HP shows as its own piece of the text', () => {
     assert.deepEqual(hp.hpLabel({ value: 40, max: 50, temp: 0 }, 'combined'), { value: '40', temp: null, max: ' / 50' });
 });
 
+test('hp-in-bar: temp HP is counted once, though dnd5e already adds it to the bar', () => {
+    // dnd5e's getBarAttribute gives value 20 + 3 temp = 23 for an actor on 20 HP with 3 temp.
+    const parts = hp.barHP({ value: 23, max: 20 }, { value: 20, temp: 3 });
+    assert.deepEqual(parts, { value: 20, max: 20, temp: 3 });
+    assert.deepEqual(hp.hpLabel(parts), { value: '23', temp: null, max: ' / 20' });
+    assert.deepEqual(hp.hpLabel(parts, 'separate'), { value: '20 ', temp: '+3', max: ' / 20' });
+    assert.deepEqual(hp.hpLabel(parts, 'hidden'), { value: '20', temp: null, max: ' / 20' });
+    // Without the actor's own value, the temp HP comes off the bar's.
+    assert.deepEqual(hp.barHP({ value: 23, max: 20 }, { value: null, temp: 3 }), { value: 20, max: 20, temp: 3 });
+});
+
 test('hp-in-bar: the temp HP shield is measured the way dnd5e measures its stripe', () => {
     assert.equal(hp.tempFraction({ temp: 25, max: 100, tempmax: 0 }), 0.25);
     assert.equal(hp.tempFraction({ temp: 25, max: 80, tempmax: 20 }), 0.25);

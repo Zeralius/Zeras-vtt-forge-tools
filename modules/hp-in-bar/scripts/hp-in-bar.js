@@ -158,7 +158,7 @@ function drawBarsWrapper(wrapped, ...args) {
                 return;
             }
 
-            const parts = hpLabel({ value: attr.value, max: attr.max, temp: hp.temp }, tempText);
+            const parts = hpLabel(barHP(attr, hp), tempText);
             const label = hpTextContainer(bar);
             label.visible = true;
 
@@ -246,6 +246,18 @@ function setText(text, content, textStyle) {
     if (text.resolution !== resolution) text.resolution = resolution;
     if (text.text !== content) text.text = content;
     if (text.style !== textStyle) text.style = textStyle;
+}
+
+/**
+ * The numbers for the HP text. dnd5e's bar already counts temp HP into its value, so the actor's own
+ * HP is the base; taking the bar's value counted the temp HP twice (3 temp HP showed as 6).
+ */
+export function barHP(attr, hp = {}) {
+    const temp = Number(hp.temp) || 0;
+    const value = Number.isFinite(Number(hp.value)) && hp.value !== null
+        ? Number(hp.value)
+        : (Number(attr.value) || 0) - temp;
+    return { value, max: attr.max, temp };
 }
 
 /** The HP text as three pieces, so the temp HP can have a colour of its own. */
