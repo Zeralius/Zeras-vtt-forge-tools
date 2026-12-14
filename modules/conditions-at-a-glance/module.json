@@ -1,0 +1,46 @@
+{
+  "id": "conditions-at-a-glance",
+  "title": "Conditions at a Glance",
+  "description": "Puts conditions and spells like Bane, Bless or Poisoned on a creature in one click and spells out what they do to its rolls, for tables rolling physical dice. Reminds at the start of each turn and handles repeat saves.",
+  "authors": [
+    {
+      "name": "Zeralius"
+    }
+  ],
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {}
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/conditions-at-a-glance.js"
+  ],
+  "styles": [
+    "styles/conditions-at-a-glance.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "path": "lang/de.json"
+    }
+  ],
+  "socket": true,
+  "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
+  "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/conditions-at-a-glance/module.json",
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/conditions-at-a-glance-v0.1.0/conditions-at-a-glance.zip"
+}

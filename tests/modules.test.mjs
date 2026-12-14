@@ -9,6 +9,7 @@ const meows = await loadModule('meows-kit');
 const flipside = await loadModule('flipside');
 const hp = await loadModule('hp-in-bar');
 const ledger = await loadModule('dice-ledger');
+const glance = await loadModule('conditions-at-a-glance');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -297,4 +298,100 @@ test('dice-ledger: a missing or broken ledger becomes an empty one', () => {
     assert.equal(fixed.active, null, 'an active session that no longer exists is not running');
     assert.deepEqual(fixed.sessions[0].public, {});
     assert.deepEqual(fixed.sessions[0].blind, {}, 'sessions from before blind rolls were kept apart get an empty blind part');
+});
+
+test('conditions-at-a-glance: conditions read in roll terms, implied ones left out', () => {
+    const effects = [
+        { id: 'p', name: 'Paralyzed', statuses: ['paralyzed', 'incapacitated'] },
+        { id: 'x', name: 'Exhaustion', statuses: ['exhaustion'] },
+        { id: 'o', name: 'Poisoned', statuses: ['poisoned'] },
+        { id: 'b', name: 'Burning', statuses: ['burning'] }
+    ];
+    const out = glance.summarize(effects, { exhaustion: 2 });
+    assert.deepEqual(out[0].lines, [{ i18n: 'CAG.Rule.paralyzed' }], 'incapacitated is part of the paralyzed line');
+    assert.deepEqual(out[1].lines, [{ i18n: 'CAG.Rule.exhaustion', data: { level: 2, penalty: 4, speed: 10 } }]);
+    assert.deepEqual(out[2].lines, [{ i18n: 'CAG.Rule.poisoned' }]);
+    assert.deepEqual(out[3].lines, [], 'nothing known about burning, but it is still listed');
+
+    const legacy = glance.summarize([{ id: 'g', statuses: ['grappled'] }, { id: 'x', statuses: ['exhaustion'] }], { legacy: true, exhaustion: 3 });
+    assert.deepEqual(legacy[0].lines, [{ i18n: 'CAG.Rule.grappledLegacy' }]);
+    assert.deepEqual(legacy[1].lines[0].data.effects.list,
+        ['CAG.Rule.exhaustionLegacy1', 'CAG.Rule.exhaustionLegacy2', 'CAG.Rule.exhaustionLegacy3']);
+    assert.equal(glance.conditionLine('exhaustion', { exhaustion: 0 }), null, 'exhaustion 0 says nothing');
+});
+
+test('conditions-at-a-glance: spells by flag or by name, the GM\'s words first', () => {
+    const out = glance.summarize([
+        { id: 1, name: 'Whatever', flags: { key: 'bane' } },
+        { id: 2, name: "hunter's  mark" },
+        { id: 3, name: 'Bless', flags: { rule: '  Only on Tuesdays. ' } },
+        { id: 4, name: 'Segnen' }
+    ], { spellNames: glance.spellNameIndex({ bless: ['Segnen'] }) });
+    assert.deepEqual(out[0].lines, [{ i18n: 'CAG.Spell.bane.Rule' }]);
+    assert.deepEqual(out[1].lines, [{ i18n: 'CAG.Spell.huntersMark.Rule' }]);
+    assert.deepEqual(out[2].lines, [{ text: 'Only on Tuesdays.' }]);
+    assert.deepEqual(out[3].lines, [{ i18n: 'CAG.Spell.bless.Rule' }], 'a localised spell name is recognised');
+    assert.deepEqual(glance.spellLine('guidance', true), { i18n: 'CAG.Spell.guidance.RuleLegacy' });
+    assert.deepEqual(glance.spellLine('bless', true), { i18n: 'CAG.Spell.bless.Rule' }, 'no legacy text, the same rule');
+});
+
+test('conditions-at-a-glance: unknown effects are described from their changes', () => {
+    const lines = glance.describeChanges([
+        ...['mwak', 'rwak', 'msak', 'rsak'].map(k => ({ key: `system.bonuses.${k}.attack`, value: '1d4', mode: 2 })),
+        { key: 'system.bonuses.mwak.attack', value: '+2', type: 'add' },
+        { key: 'system.bonuses.rwak.attack', value: '+2', type: 'add' },
+        { key: 'system.attributes.ac.bonus', value: '-2', type: 'add' },
+        { key: 'system.abilities.dex.save.roll.mode', value: 1, type: 'add' },
+        { key: 'system.skills.ste.roll.mode', value: -1, type: 'add' },
+        { key: 'system.abilities.wis.bonuses.save', value: '1', mode: 2 },
+        { key: 'system.attributes.ac.bonus', value: '5', type: 'override' },
+        { key: 'system.attributes.movement.walk', value: '10', type: 'add' }
+    ]);
+    assert.deepEqual(lines, [
+        { i18n: 'CAG.Change.bonus', data: { value: '+1d4', target: { i18n: 'CAG.Target.attacks' } } },
+        { i18n: 'CAG.Change.bonus', data: { value: '+2', target: { i18n: 'CAG.Target.weaponAttacks' } } },
+        { i18n: 'CAG.Change.bonus', data: { value: '−2', target: { i18n: 'CAG.Target.ac' } } },
+        { i18n: 'CAG.Change.advantage', data: { target: { i18n: 'CAG.Target.abilitySave', ability: 'dex' } } },
+        { i18n: 'CAG.Change.disadvantage', data: { target: { i18n: 'CAG.Target.skillNamed', skill: 'ste' } } },
+        { i18n: 'CAG.Change.bonus', data: { value: '+1', target: { i18n: 'CAG.Target.abilitySave', ability: 'wis' } } }
+    ], 'overrides and movement are not about rolls');
+});
+
+test('conditions-at-a-glance: repeat saves and turn order', () => {
+    assert.deepEqual(glance.validSave({ ability: 'wis', dc: '15', when: 'end' }), { ability: 'wis', dc: 15, when: 'end' });
+    assert.equal(glance.validSave({ ability: 'wis', dc: '' }), null, 'no DC, no save');
+    assert.equal(glance.validSave({ ability: 'luck', dc: 12 }), null);
+    assert.equal(glance.validSave({ ability: 'con', dc: 12, when: 'whenever' }).when, 'end');
+
+    assert.equal(glance.movedForward({ round: 0, turn: null }, { round: 1, turn: 0 }), true, 'combat starting');
+    assert.equal(glance.movedForward({ round: 1, turn: 0 }, { round: 1, turn: 1 }), true);
+    assert.equal(glance.movedForward({ round: 1, turn: 3 }, { round: 2, turn: 0 }), true);
+    assert.equal(glance.movedForward({ round: 2, turn: 0 }, { round: 1, turn: 3 }), false, 'going back posts nothing');
+    assert.equal(glance.movedForward({ round: 1, turn: 2 }, { round: 1, turn: 2 }), false);
+    assert.equal(glance.signed('-1d4'), '−1d4');
+    assert.equal(glance.signed('0'), '');
+});
+
+test('conditions-at-a-glance: every rule, spell and target has its text in every language', () => {
+    const id = 'conditions-at-a-glance';
+    const source = fs.readFileSync(path.join(moduleDir(id), 'scripts', `${id}.js`), 'utf8');
+    const keys = new Set([...source.matchAll(/['"`](CAG(?:\.[A-Za-z0-9]+)+)['"`]/g)].map(m => m[1]));
+    for (const c of glance.CONDITIONS) {
+        if (c === 'exhaustion') continue;
+        keys.add(glance.conditionLine(c).i18n);
+        keys.add(glance.conditionLine(c, { legacy: true }).i18n);
+    }
+    for (let i = 1; i <= 6; i++) keys.add(`CAG.Rule.exhaustionLegacy${i}`);
+    for (const key of Object.keys(glance.SPELLS)) {
+        keys.add(`CAG.Spell.${key}.Name`);
+        keys.add(glance.spellLine(key).i18n);
+        keys.add(glance.spellLine(key, true).i18n);
+    }
+    for (const t of ['attacks', 'weaponAttacks', 'spellAttacks', 'mwak', 'rwak', 'msak', 'rsak', 'damage', 'check', 'save', 'skill']) {
+        keys.add(`CAG.Target.${t}`);
+    }
+    for (const lang of ['en', 'de']) {
+        const strings = JSON.parse(fs.readFileSync(path.join(moduleDir(id), 'lang', `${lang}.json`), 'utf8'));
+        assert.deepEqual([...keys].filter(k => !(k in strings)), [], `${lang}.json is missing keys`);
+    }
 });

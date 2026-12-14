@@ -15,6 +15,7 @@ with a specific system say so.
 | [Flipside](modules/flipside) | `flipside` | Any | 0.1.0 |
 | [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.2.0 |
 | [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.1.0 |
+| [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | not released yet |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
@@ -35,6 +36,11 @@ in order.
 many d20s each player rolled and how many came up 1 or 20, with a chart per die. Only rolls made
 while the GM has a session running count, so someone joining and testing their dice doesn't
 skew it.
+
+**Conditions at a Glance** puts conditions and spells like Bane, Bless, Poisoned or Exhaustion on a
+creature from its token HUD and says in plain words what they do to its rolls, for tables rolling
+physical dice. In combat it lists them at the start of each creature's turn and asks for repeat
+saves ("Wis DC 15 at the end of its turns") with Passed and Failed buttons.
 
 ---
 
@@ -71,6 +77,7 @@ Each module has its own manifest URL:
 | Flipside | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/flipside/module.json` |
 | Meows Kit | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/meows-kit/module.json` |
 | Dice Ledger | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/dice-ledger/module.json` |
+| Conditions at a Glance | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/conditions-at-a-glance/module.json` |
 
 Or grab a zip from the [releases page](https://github.com/Zeralius/Zeras-vtt-forge-tools/releases)
 and drop the extracted folder into `Data/modules/`.
