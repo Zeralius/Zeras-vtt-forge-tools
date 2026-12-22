@@ -8,7 +8,7 @@
   "MEOWSKIT.WrongVersion": "This kit is version {found}; this module reads version {wanted}. Update one or the other.",
   "MEOWSKIT.SceneFailed": "Could not make the scene {name}: {error}",
   "MEOWSKIT.NoActorType": "This system has no actor type to make, so the tokens stayed as pictures.",
-  "MEOWSKIT.Done": "{title}: {scenes} scenes, {journals} journal entries, {actors} actors, {tokens} tokens placed, in folders named after the kit.",
+  "MEOWSKIT.Done": "{title} imported. Scenes: {scenes}, journal entries: {journals}, actors: {actors}, tokens placed: {tokens}. The folders are named after the kit.",
   "MEOWSKIT.PlaceTokens": "Place the run sheet's tokens",
   "MEOWSKIT.PlaceTokensHint": "Each fight's tokens are put on its scene, hidden, in a row of their own along the top, ready to be dragged into place. Off leaves the fights as journal pages only.",
   "MEOWSKIT.RunSheetFor": "{scene} — run sheet",

@@ -3,14 +3,14 @@
   "MEOWSKIT.ImportLabel": "Kit importieren",
   "MEOWSKIT.ImportHint": "Den Ordner wählen, den Meows geschrieben hat (mit einer kit.json darin). Eine Szene pro Karte, mit oder ohne Raster, Handouts und Notizen als Journaleinträge, Tokens als Akteure, der Ablaufplan als Journaleintrag pro Szene mit versteckt platzierten Tokens, alles in einem Ordner mit dem Namen des Kits.",
   "MEOWSKIT.MakeActors": "Pro Token einen Akteur anlegen",
-  "MEOWSKIT.MakeActorsHint": "Jedes Token im Kit wird ein Akteur vom Monster-Typ des Systems mit dem Token als Bild. Aus lässt die Tokens als Bilder im Ordner.",
+  "MEOWSKIT.MakeActorsHint": "Jedes Token im Kit wird ein Akteur vom Monster-Typ des Systems mit dem Token als Bild. Ausgeschaltet bleiben die Tokens Bilder im Ordner.",
   "MEOWSKIT.NoManifest": "Keine kit.json in {folder} ({error}). Den Ordner wählen, den Meows geschrieben hat.",
   "MEOWSKIT.WrongVersion": "Dieses Kit hat Version {found}; dieses Modul liest Version {wanted}. Eins von beiden aktualisieren.",
   "MEOWSKIT.SceneFailed": "Die Szene {name} ließ sich nicht anlegen: {error}",
   "MEOWSKIT.NoActorType": "Dieses System hat keinen Akteur-Typ, also blieben die Tokens Bilder.",
-  "MEOWSKIT.Done": "{title}: {scenes} Szenen, {journals} Journaleinträge, {actors} Akteure, {tokens} Tokens platziert, in Ordnern mit dem Namen des Kits.",
+  "MEOWSKIT.Done": "{title} importiert. Szenen: {scenes}, Journaleinträge: {journals}, Akteure: {actors}, platzierte Tokens: {tokens}. Die Ordner heißen wie das Kit.",
   "MEOWSKIT.PlaceTokens": "Tokens des Ablaufplans platzieren",
-  "MEOWSKIT.PlaceTokensHint": "Die Tokens jedes Kampfes werden versteckt in einer eigenen Reihe oben auf seine Szene gelegt, bereit zum Ziehen. Aus lässt die Kämpfe nur als Journalseiten.",
+  "MEOWSKIT.PlaceTokensHint": "Die Tokens jedes Kampfes werden versteckt in einer eigenen Reihe oben auf seine Szene gelegt, bereit zum Ziehen. Ausgeschaltet gibt es die Kämpfe nur als Journalseiten.",
   "MEOWSKIT.RunSheetFor": "{scene} — Ablaufplan",
   "MEOWSKIT.RunSheet": "{title} — Ablaufplan",
   "MEOWSKIT.UnnamedFight": "Kampf",
@@ -21,6 +21,6 @@
   "MEOWSKIT.AlreadyImported": "<strong>{title}</strong> ist schon in dieser Welt. Noch einmal importieren, als zweiten Satz Szenen, Journale und Akteure?",
   "MEOWSKIT.RelocateTitle": "Kits aus dem Modulordner verschieben",
   "MEOWSKIT.Relocate": "Diese Welt nutzt {count} Bilder aus Kits in <code>{from}</code>. Das nächste Update von Meows Kit löscht diesen Ordner und die Bilder mit. Nach <code>{to}</code> kopieren und Szenen, Tokens, Akteure und Journale auf die Kopien umstellen?",
-  "MEOWSKIT.Relocated": "{count} Kit-Bilder nach {to} verschoben.",
-  "MEOWSKIT.RelocatePartial": "{count} Kit-Bilder ließen sich nicht kopieren und zeigen weiter in den Modulordner. Die Konsole sagt, welche."
+  "MEOWSKIT.Relocated": "Nach {to} kopierte Kit-Bilder: {count}.",
+  "MEOWSKIT.RelocatePartial": "Nicht kopierte Kit-Bilder: {count}. Sie liegen weiter im Modulordner; welche, steht in der Konsole."
 }

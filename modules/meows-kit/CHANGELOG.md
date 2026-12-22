@@ -17,6 +17,8 @@ Whatever sits under a version heading here gets pulled into that version's GitHu
 - Grids smaller than 50 px, or not a whole number of pixels, scale the scene up until they are,
   so the grid stays on the map's lines instead of being bumped to 50 on its own.
 - A note that cannot be read now says so instead of going missing.
+- The messages after an import read right for a single scene or actor too, and the German texts were
+  corrected.
 - The settings button uses ApplicationV2, so v13 no longer logs a deprecation warning for it.
 
 ## 0.2.0
