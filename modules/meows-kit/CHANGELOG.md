@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.3.0
 
 **Before you update:** kits imported with 0.1.0 or 0.2.0 may be in `modules/meows-kit/kits/`, and
 Foundry deletes that folder during the update. Copy them out first, or check that Meows still has them
