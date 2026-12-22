@@ -12,8 +12,12 @@ Whatever sits under a version heading here gets pulled into that version's GitHu
   point.
 - When the GM has turned *Players Can Flip* off, players are told that, instead of being told
   they don't own the token.
+- **Everyone sees the flip.** It used to play only for whoever pressed the key; for the others the
+  token could vanish until the new image had loaded.
+- A token that is still walking finishes its walk before it flips, instead of jumping to the end.
+- Pressing the key on a token without a second image says so and where to add one.
+- Players whose system or Foundry asks for less motion get the new image without the animation.
 - English and German translations.
-- The README says the animation plays only for the player who pressed the key.
 
 ## 0.1.0
 

@@ -20,9 +20,9 @@ anything you want to toggle: a disguised NPC, a werewolf, a statue that wakes up
 
 You can flip several tokens at once — every selected token you're allowed to flip goes together.
 
-**The animation plays only for whoever pressed the key.** Everyone else sees the image change
-straight away, without the coin flip. The new image itself reaches everybody, since it's an
-ordinary token update.
+Everyone looking at the scene sees the flip. Anyone whose system asks for reduced motion, or who has
+Foundry's photosensitive mode on, gets the new image without the animation. A token that is still
+walking finishes its walk first.
 
 ## What it does not do
 
@@ -48,3 +48,4 @@ anything.
 ## Compatibility
 
 Foundry VTT v13 minimum, verified on v14. No dependencies and no libWrapper needed.
+Tested on Foundry 14.370 with two GM windows.

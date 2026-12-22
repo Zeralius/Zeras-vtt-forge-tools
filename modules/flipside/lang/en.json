@@ -11,9 +11,10 @@
   "FLIPSIDE.FlipBackHint": "Flip the selected token(s) to their previous image.",
   "FLIPSIDE.GMOnly": "Flipside | Only the GM can flip tokens in this world.",
   "FLIPSIDE.NotOwner": "Flipside | You can only flip tokens you own.",
+  "FLIPSIDE.NoFaces": "Flipside | Nothing to flip to yet. Add a second image in the token's settings, on the Flipside tab.",
   "FLIPSIDE.Tab": "Flipside",
   "FLIPSIDE.Images": "Flip Images",
-  "FLIPSIDE.ImagesHint": "One image path per line, in the order you want to flip through them. The token flips to the next line each time you press the flip key. Fewer than two lines means nothing to flip between.",
+  "FLIPSIDE.ImagesHint": "One image path per line, in the order you want to flip through them. Each press of the flip key (F, unless you changed it under Configure Controls) shows the next line. It needs at least two.",
   "FLIPSIDE.AddImage": "Add image",
   "FLIPSIDE.AddCurrent": "Add current image"
 }

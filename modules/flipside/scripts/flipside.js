@@ -56,6 +56,12 @@ function flipControlled(direction) {
         return true;
     }
 
+    // Say why nothing would happen, instead of leaving a new user with a dead key.
+    if (!allowed.some(token => getFaces(token.document).length > 1)) {
+        ui.notifications.info(game.i18n.localize('FLIPSIDE.NoFaces'));
+        return true;
+    }
+
     // Fire and forget. Returning true tells Foundry we handled the key, so it does not
     // fall through to another binding while the animation is still running.
     allowed.forEach(token => flipToken(token, direction));
@@ -104,45 +110,102 @@ export function pickFace(faces, current, direction, wrap) {
 
 // Flipping
 const flipping = new Map();
+const SOCKET = `module.${MODULE_ID}`;
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Loads the picture first, so the swap does not leave the token blank while it arrives. */
+const preload = src => Promise.resolve(foundry.canvas.loadTexture?.(src)).catch(() => null);
+
+/** Someone who asked their system or Foundry for less motion gets the new image without the squash. */
+function wantsStill() {
+    return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        || !!game.settings.get('core', 'photosensitiveMode');
+}
 
 async function flipToken(token, direction) {
     if (flipping.has(token.id)) return;
 
     const target = nextFace(token.document, direction);
     if (!target) return;
+    const duration = Math.max(0, game.settings.get(MODULE_ID, 'duration'));
 
-    const duration = game.settings.get(MODULE_ID, 'duration');
-    if (duration <= 0) {
-        await token.document.update({ 'texture.src': target });
-        return;
+    // Marks the token as busy at once, so a second press waits its turn.
+    const state = { scaleX: null, naturalScaleX: null };
+    flipping.set(token.id, state);
+    try {
+        // The swap ends every animation of the token, so one still walking would jump to its goal.
+        await token.movementAnimationPromise;
+        // The others load the picture and play the same squash; the update below reaches them halfway.
+        game.socket.emit(SOCKET, { type: 'flip', scene: token.scene?.id, token: token.id, target, duration });
+        await preload(target);
+        if (token.destroyed) return;
+
+        const swap = () => token.document.update({ 'texture.src': target }, { animate: false });
+        if (!duration || wantsStill()) {
+            if (duration) await sleep(duration / 2);
+            await swap();
+        } else {
+            await squash(token, state, duration, swap);
+        }
+    } catch (err) {
+        console.error(`${MODULE_ID} | Flip failed:`, err);
+    } finally {
+        release(token);
     }
+}
 
+// Longest wait at the halfway point for the flipper's update before springing back regardless.
+const SWAP_TIMEOUT_MS = 3000;
+
+/** Someone else flipped a token: the same squash here, with their update as the swap. */
+async function showFlip({ scene, token: id, target, duration } = {}) {
+    if (canvas?.scene?.id !== scene || flipping.has(id)) return;
+    const token = canvas.tokens?.get(id);
+    // Only pictures from the token's own list, whatever the message says.
+    if (!token || !getFaces(token.document).includes(target)) return;
+    if (!(duration > 0) || duration > 1500 || wantsStill()) { await preload(target); return; }
+
+    const state = { scaleX: null, naturalScaleX: null };
+    flipping.set(id, state);
+    try {
+        await preload(target);
+        if (token.destroyed || token.document.texture.src === target) return;
+        await squash(token, state, duration, async () => {
+            const until = performance.now() + SWAP_TIMEOUT_MS;
+            while (!token.destroyed && token.document.texture.src !== target && performance.now() < until) await sleep(20);
+        });
+    } catch (err) {
+        console.error(`${MODULE_ID} | Showing a flip failed:`, err);
+    } finally {
+        release(token);
+    }
+}
+
+Hooks.once('ready', () => game.socket.on(SOCKET, data => { if (data?.type === 'flip') showFlip(data); }));
+
+/** Hands the mesh back to Foundry and lets it size it for whichever image it now shows. */
+function release(token) {
+    flipping.delete(token.id);
+    if (!token.destroyed) token.renderFlags?.set({ refreshMesh: true });
+}
+
+/** The coin flip: narrow to edge-on, `swap` the picture there, spring back out. */
+async function squash(token, state, duration, swap) {
     // Whatever the mesh is scaled to right now is the value to squash from. Reading it rather
     // than assuming 1 keeps mirrored and oddly-scaled tokens working. `naturalScaleX` is the
     // scale Foundry itself wants for the mesh; it changes when the new image arrives, because
     // Foundry sizes the mesh from the picture's pixel size, and the second half springs out to it.
     const baseScaleX = token.mesh?.scale?.x ?? 1;
-    const state = { scaleX: baseScaleX, naturalScaleX: baseScaleX };
-    flipping.set(token.id, state);
+    state.scaleX = state.naturalScaleX = baseScaleX;
 
-    try {
-        // Load the picture first, so the swap does not leave the token blank while it arrives.
-        await Promise.resolve(foundry.canvas.loadTexture?.(target)).catch(() => null);
+    await animateScaleX(token, () => baseScaleX, () => 0, duration / 2);
 
-        await animateScaleX(token, () => baseScaleX, () => 0, duration / 2);
+    // Swap at the halfway point, while the token is edge-on and the change is invisible. The update
+    // comes with animate:false, which stops Foundry cross-fading the texture underneath the squash.
+    await swap();
 
-        // Swap at the halfway point, while the token is edge-on and the change is invisible.
-        // animate:false stops Foundry cross-fading the texture underneath our own animation.
-        await token.document.update({ 'texture.src': target }, { animate: false });
-
-        await animateScaleX(token, () => 0, () => state.naturalScaleX, duration / 2);
-    } catch (err) {
-        console.error(`${MODULE_ID} | Flip failed:`, err);
-    } finally {
-        flipping.delete(token.id);
-        // Hand the mesh back to Foundry and let it size it for whichever image it now shows.
-        token.renderFlags?.set({ refreshMesh: true });
-    }
+    await animateScaleX(token, () => 0, () => state.naturalScaleX, duration / 2);
 }
 
 function animateScaleX(token, from, to, duration) {
@@ -170,7 +233,7 @@ function animateScaleX(token, from, to, duration) {
 function applyScaleX(token, value) {
     const state = flipping.get(token.id);
     if (state) state.scaleX = value;
-    if (token.mesh) token.mesh.scale.x = value;
+    if (token.mesh && !token.destroyed) token.mesh.scale.x = value;
 }
 
 // The texture swap mid-flip makes Foundry refresh the token, which resets the mesh scale and
@@ -179,7 +242,8 @@ function applyScaleX(token, value) {
 // size to spring back out to.
 Hooks.on('refreshToken', token => {
     const state = flipping.get(token.id);
-    if (!state || !token.mesh) return;
+    // Busy but not squashed yet (still walking or loading): the mesh is Foundry's.
+    if (!state || state.scaleX === null || !token.mesh) return;
     const scaleX = token.mesh.scale.x;
     if (scaleX !== state.scaleX && scaleX !== 0) state.naturalScaleX = scaleX;
     token.mesh.scale.x = state.scaleX;
