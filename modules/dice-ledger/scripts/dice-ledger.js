@@ -1,7 +1,11 @@
 const MODULE_ID = 'dice-ledger';
 
 // Everything recorded lives in one world setting: the sessions, each with its counts, and which
-// one is running. Counts, not single rolls, so a campaign of years stays a few kilobytes.
+// one is running. Counts, not single rolls: a session is about 4 KB, a hundred of them some 400 KB.
+// Foundry sends a changed world setting to everybody, so the counts of the running session have a
+// small setting of their own, `live`, and the big one is only written when a session starts, ends
+// or is deleted. `live` holds that session's whole counts, not a difference, so putting it into the
+// ledger twice changes nothing.
 //
 // {
 //   version: 1,
@@ -17,6 +21,13 @@ const MODULE_ID = 'dice-ledger';
 // lower d20 of advantage, a rerolled 1), so the window can count them or leave them out.
 const LEDGER_VERSION = 1;
 const EMPTY_LEDGER = { version: LEDGER_VERSION, active: null, names: {}, sessions: [] };
+
+// Bigger dice are left out: a chart of `1d1000000` says nothing, and drawing one would freeze the
+// window for good, since the roll stays in the ledger.
+const MAX_FACES = 1000;
+
+// A session still running after this long was most likely forgotten.
+const STALE_AFTER_MS = 12 * 60 * 60 * 1000;
 
 // How long the recording GM collects rolls before writing them, so a fireball's eight dice and
 // the next attack go to the server as one save instead of a save per message.
@@ -37,7 +48,7 @@ export function diceOf(rolls) {
         for (const die of roll?.dice ?? []) {
             const denomination = die.constructor?.DENOMINATION ?? die.denomination;
             const faces = Number(die.faces);
-            if (denomination !== 'd' || !Number.isInteger(faces) || faces < 2) continue;
+            if (denomination !== 'd' || !Number.isInteger(faces) || faces < 2 || faces > MAX_FACES) continue;
             const results = (die.results ?? [])
                 .filter(r => Number.isInteger(r?.result) && r.result >= 1 && r.result <= faces)
                 .map(r => ({ face: r.result, dropped: r.active === false }));
@@ -102,7 +113,9 @@ export function summarize(faces, entries, { includeDropped = true } = {}) {
         lowest: counts[0],
         highest: counts[faces - 1],
         average: total ? sum / total : null,
-        expected: (faces + 1) / 2
+        expected: (faces + 1) / 2,
+        // Dice picked out of several (the higher one of advantage) aren't meant to come out even.
+        fair: includeDropped || !entries.some(entry => Object.keys(entry?.dropped ?? {}).length)
     };
 }
 
@@ -138,11 +151,27 @@ export function normalizeLedger(raw) {
     return ledger;
 }
 
+/** The ledger with the running session's counts from their own setting put in. */
+export function withLive(ledger, live) {
+    const session = live?.id ? ledger.sessions.find(s => s.id === live.id) : null;
+    if (!session) return ledger;
+    for (const part of ['public', 'private', 'blind']) session[part] = foundryClone(live[part] ?? {});
+    Object.assign(ledger.names, live.names);
+    return ledger;
+}
+
+/** Whether a session has run so long that it was most likely forgotten. */
+export function isStale(session, now = Date.now()) {
+    const started = Date.parse(session?.started);
+    return Number.isFinite(started) && now - started > STALE_AFTER_MS;
+}
+
 /** The die sizes present in a tally, d20 first since that's the one people ask about. */
 export function dieSizes(tally) {
     const sizes = new Set();
     for (const perUser of Object.values(tally ?? {})) Object.keys(perUser).forEach(f => sizes.add(Number(f)));
-    return [...sizes].sort((a, b) => (b === 20) - (a === 20) || a - b);
+    // Ledgers from before the limit may hold a giant one.
+    return [...sizes].filter(f => f <= MAX_FACES).sort((a, b) => (b === 20) - (a === 20) || a - b);
 }
 
 function foundryClone(value) {
@@ -156,6 +185,16 @@ Hooks.once('init', () => {
     game.settings.register(MODULE_ID, 'ledger', {
         scope: 'world', config: false, type: Object, default: EMPTY_LEDGER,
         onChange: () => LedgerWindow.refresh()
+    });
+    game.settings.register(MODULE_ID, 'live', {
+        scope: 'world', config: false, type: Object, default: {},
+        onChange: () => LedgerWindow.refresh()
+    });
+    game.keybindings.register(MODULE_ID, 'open', {
+        name: 'DICELEDGER.Open',
+        hint: 'DICELEDGER.KeyHint',
+        editable: [],
+        onDown: () => { LedgerWindow.open(); return true; }
     });
     game.settings.register(MODULE_ID, 'whoCanView', {
         name: 'DICELEDGER.WhoCanView',
@@ -180,7 +219,7 @@ Hooks.once('init', () => {
 });
 
 function readLedger() {
-    return normalizeLedger(game.settings.get(MODULE_ID, 'ledger'));
+    return withLive(normalizeLedger(game.settings.get(MODULE_ID, 'ledger')), game.settings.get(MODULE_ID, 'live'));
 }
 
 function canView() {
@@ -231,18 +270,28 @@ let writing = Promise.resolve();
 
 /**
  * Changes the ledger and saves it, after every change before it has been saved.
- * `change` gets the current ledger to edit; returning false skips the save.
+ * `change` gets the current ledger to edit; returning false skips the save, 'live' saves only the
+ * running session's counts.
  */
 function mutate(change) {
     const run = writing.then(async () => {
         const ledger = readLedger();
         const result = await change(ledger);
         if (result === false) return false;
-        await game.settings.set(MODULE_ID, 'ledger', ledger);
+        if (result === 'live') await game.settings.set(MODULE_ID, 'live', liveOf(ledger));
+        else await game.settings.set(MODULE_ID, 'ledger', ledger);
         return result ?? true;
     });
     writing = run.catch(err => console.error(`${MODULE_ID} | Couldn't save the ledger:`, err));
     return run;
+}
+
+/** What the `live` setting holds: the running session's counts and the names in them. */
+function liveOf(ledger) {
+    const { id, public: open, private: whispered, blind } = ledger.sessions.find(s => s.id === ledger.active);
+    const users = new Set([open, whispered, blind].flatMap(tally => Object.keys(tally)));
+    const names = Object.fromEntries([...users].filter(u => ledger.names[u]).map(u => [u, ledger.names[u]]));
+    return { id, public: open, private: whispered, blind, names };
 }
 
 /** Writes the rolls waiting in the queue. */
@@ -259,6 +308,8 @@ function flush() {
             addDice(session[item.visibility] ??= {}, item.userId, item.dice);
             ledger.names[item.userId] = item.name;
         }
+        // Rolls of a session that isn't running any more belong in the ledger itself.
+        return pending.every(item => item.session === ledger.active) ? 'live' : undefined;
     }).catch(() => {});
 }
 
@@ -275,24 +326,32 @@ function canManage() {
     return game.user.isGM && isRecorder();
 }
 
+let starting = false;
 async function startSession() {
     if (!canManage()) return ui.notifications.warn(game.i18n.localize('DICELEDGER.NotRecorder'));
+    // A double click would otherwise leave an empty session behind.
+    if (starting) return;
+    starting = true;
     flush();
     let started;
-    await mutate(ledger => {
-        const now = new Date().toISOString();
-        const running = ledger.sessions.find(s => s.id === ledger.active);
-        if (running) running.ended = now;
-        const number = ledger.sessions.length + 1;
-        const date = new Date().toLocaleDateString(game.i18n.lang);
-        started = {
-            id: foundry.utils.randomID(),
-            name: game.i18n.format('DICELEDGER.SessionName', { number, date }),
-            started: now, ended: null, public: {}, private: {}, blind: {}
-        };
-        ledger.sessions.push(started);
-        ledger.active = started.id;
-    });
+    try {
+        await mutate(ledger => {
+            const now = new Date().toISOString();
+            const running = ledger.sessions.find(s => s.id === ledger.active);
+            if (running) running.ended = now;
+            const number = ledger.sessions.length + 1;
+            const date = new Date().toLocaleDateString(game.i18n.lang);
+            started = {
+                id: foundry.utils.randomID(),
+                name: game.i18n.format('DICELEDGER.SessionName', { number, date }),
+                started: now, ended: null, public: {}, private: {}, blind: {}
+            };
+            ledger.sessions.push(started);
+            ledger.active = started.id;
+        });
+    } finally {
+        starting = false;
+    }
     ui.notifications.info(game.i18n.format('DICELEDGER.Started', { name: started.name }));
 }
 
@@ -333,9 +392,29 @@ async function deleteSession(id) {
 // A GM arriving without a session running gets a nudge, since nothing is counted until one is.
 Hooks.once('ready', () => {
     if (!game.user.isGM || !game.settings.get(MODULE_ID, 'remind')) return;
-    if (readLedger().active) return;
+    const ledger = readLedger();
+    const running = ledger.sessions.find(s => s.id === ledger.active);
+    if (running) {
+        if (canManage() && isStale(running)) askAboutStale(running).catch(err => console.error(`${MODULE_ID} |`, err));
+        return;
+    }
     ui.notifications.info(game.i18n.localize('DICELEDGER.Reminder'));
 });
+
+
+/** Last week's session was never ended: tonight's rolls would go into it without a word. */
+async function askAboutStale(session) {
+    const answer = await foundry.applications.api.DialogV2.wait({
+        window: { title: game.i18n.localize('DICELEDGER.StaleTitle') },
+        content: `<p>${game.i18n.format('DICELEDGER.Stale', { name: foundry.utils.escapeHTML(session.name) })}</p>`,
+        buttons: [
+            { action: 'new', label: game.i18n.localize('DICELEDGER.StaleNew'), icon: 'fas fa-play', default: true },
+            { action: 'keep', label: game.i18n.localize('DICELEDGER.StaleKeep') }
+        ],
+        rejectClose: false
+    });
+    if (answer === 'new') await startSession();
+}
 
 
 // ── Opening it ─────────────────────────────────────────────────────────────────────────────────
@@ -457,7 +536,8 @@ class LedgerWindow extends foundry.applications.api.ApplicationV2 {
             : `
             <div class="buttons">
                 ${running
-                    ? `<button type="button" data-action="end"><i class="fas fa-stop"></i> ${t('DICELEDGER.End')}</button>`
+                    ? `<button type="button" data-action="end"><i class="fas fa-stop"></i> ${t('DICELEDGER.End')}</button>
+                       <button type="button" data-action="start"><i class="fas fa-play"></i> ${t('DICELEDGER.StartNew')}</button>`
                     : `<button type="button" data-action="start"><i class="fas fa-play"></i> ${t('DICELEDGER.Start')}</button>`}
                 ${this.view.session === 'all' ? '' : `<button type="button" data-action="delete"><i class="fas fa-trash"></i> ${t('DICELEDGER.Delete')}</button>`}
             </div>`;
@@ -466,6 +546,7 @@ class LedgerWindow extends foundry.applications.api.ApplicationV2 {
             <header>
                 ${status}
                 ${gmButtons}
+                <p class="hint">${t('DICELEDGER.OnlyChat')}</p>
                 <div class="filters">
                     <label>${t('DICELEDGER.Session')} <select name="session">${sessionOptions.join('')}</select></label>
                     <label>${t('DICELEDGER.Player')} <select name="user">${userOptions.join('')}</select></label>
@@ -482,7 +563,16 @@ class LedgerWindow extends foundry.applications.api.ApplicationV2 {
     }
 
     _replaceHTML(result, content) {
+        // Every saved batch of rolls redraws this: keep the keyboard and the scroll where they were.
+        const held = content.contains(document.activeElement) ? document.activeElement : null;
+        const top = content.scrollTop;
         content.replaceChildren(result);
+        content.scrollTop = top;
+        // Outside a form, Foundry takes Tab and letter keys from a focused button for the canvas.
+        for (const button of content.querySelectorAll('button')) button.dataset.keyboardFocus = 'true';
+        if (!held) return;
+        const same = held.name ? `[name="${held.name}"]` : `[data-action="${held.dataset.action}"]`;
+        (content.querySelector(same) ?? content.querySelector('button, select'))?.focus();
     }
 
     _onRender() {
@@ -535,8 +625,8 @@ function playersTable(players) {
 
 /** One die size: the numbers, then a bar per face with a line where a fair die would sit. */
 function dieSection(summary) {
-    const { faces, counts, total, lowest, highest, average, expected } = summary;
-    const peak = Math.max(1, ...counts);
+    const { faces, counts, total, lowest, highest, average, expected, fair: isFair } = summary;
+    const peak = counts.reduce((a, b) => Math.max(a, b), 1);
     const fair = total / faces;
     // On a d100 only every tenth face gets its number, or they run into each other.
     const labelled = i => faces <= 20 || i === 0 || (i + 1) % 10 === 0;
@@ -546,16 +636,18 @@ function dieSection(summary) {
             ${labelled(i) ? `<span class="face">${i + 1}</span>` : ''}
         </div>`).join('');
     // The bars stand on the face labels' strip, so the line is measured from there too.
-    const fairLine = total
+    const fairLine = total && isFair
         ? `<span class="fair" style="bottom:calc(1.1rem + (100% - 1.1rem) * ${fair / peak})" data-tooltip="${foundry.utils.escapeHTML(game.i18n.localize('DICELEDGER.FairLine'))}"></span>`
         : '';
     return `
         <section class="die" data-faces="${faces}">
-            <h3>d${faces}</h3>
+            <h3>${game.i18n.format('DICELEDGER.Die', { faces })}</h3>
             <p class="numbers">
                 ${game.i18n.format('DICELEDGER.Rolled', { total })} ·
                 ${game.i18n.format('DICELEDGER.LowHigh', { low: lowest, high: highest, max: faces })} ·
-                ${game.i18n.format('DICELEDGER.AverageOf', { average: formatAverage(average), expected: formatAverage(expected) })}
+                ${isFair
+        ? game.i18n.format('DICELEDGER.AverageOf', { average: formatAverage(average), expected: formatAverage(expected) })
+        : game.i18n.format('DICELEDGER.AverageKept', { average: formatAverage(average) })}
             </p>
             ${faces <= 100 ? `<div class="chart ${faces > 20 ? 'dense' : ''}">${fairLine}${bars}</div>` : ''}
         </section>`;

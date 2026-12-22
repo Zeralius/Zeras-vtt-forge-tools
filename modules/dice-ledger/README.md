@@ -3,6 +3,8 @@
 Counts every die your players roll, face by face, for the whole campaign: how many d20s each
 player rolled, how many came up 1 and how many came up 20, with a chart per die size.
 
+Only dice rolled in Foundry count. Real dice on the table never reach it.
+
 Requires Foundry VTT v13 or newer. Any system: it counts dice, not the system's rules.
 
 ## Sessions
@@ -13,7 +15,10 @@ early and rolls a handful of d20s to test their dice doesn't skew the numbers.
 1. Open the ledger with the **dice button** among the token tools on the left, or from the
    module's settings.
 2. **Start Session** when the game begins. The window says "Counting rolls" while one runs.
-3. **End Session** when you stop. Starting a new session ends the old one.
+3. **End Session** when you stop. **New Session** ends the running one and starts the next.
+
+Forgot to end it? The next time the GM joins, more than twelve hours after it started, the ledger asks
+whether to start a new session or go on with the old one.
 
 Joining as GM with no session running shows a reminder; it can be turned off in the settings.
 A session started by mistake can be deleted: pick it in the window and **Delete This Session**.
@@ -21,7 +26,7 @@ A session started by mistake can be deleted: pick it in the window and **Delete 
 ## What counts
 
 - **Only the dice.** `1d20 + 7` counts one d20 showing whatever it showed, never the 7.
-  Fate dice and coins are left out.
+  Fate dice, coins and dice above d1000 are left out.
 - **Every die thrown.** Advantage throws two d20s, so both count. **Count dropped dice** in the
   window leaves out the ones the roll set aside again (the lower d20 of advantage, a rerolled 1).
 - **Every roll that reaches the chat** while a session runs: attacks, saves, damage, initiative,
@@ -37,7 +42,7 @@ one Foundry treats as the active GM does the counting, and only that GM can star
 delete sessions, so two copies of the counts never overwrite each other.
 
 A die changed by a minimum or maximum (`1d20min10`, as dnd5e's Reliable Talent rolls) counts
-as the face it ended up showing.
+as the face really rolled: a 3 raised to 10 is still a 3.
 
 ## The window
 
@@ -45,8 +50,9 @@ as the face it ended up showing.
 - **Player:** everyone together, or one player.
 - **d20s by player:** how many d20s each player rolled, their nat 1s and nat 20s, and their
   average.
-- **One chart per die size**, d20 first: a bar per face, the 1 in red and the highest in green,
-  and a dashed line where every face would sit on a perfectly fair die.
+- **One chart per die size**, d20 first: a bar per face, the 1 in orange and the highest in
+  blue, and a dashed line where every face would sit on a perfectly fair die. The line and the
+  comparison go away when dropped dice are left out, as kept dice aren't meant to be even.
 
 Tested on Foundry 14.370 with dnd5e 6.1.1: plain and modified rolls, advantage, rerolls,
 coins and Fate dice, whispered, blind and self rolls from the GM and a player, and dnd5e
@@ -57,7 +63,7 @@ ability checks, saves and skills rolled from the actor.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Who Can Open the Ledger | Everyone | Everyone, or the GM only. |
-| Remind Me to Start a Session | on | Per GM. A note when you join and no session runs. |
+| Remind Me to Start a Session | on | Per GM. A note when you join and no session runs, and the question about an old one. |
 
 ## For macros
 
@@ -70,5 +76,6 @@ await ledger.endSession();
 
 ## Storage
 
-Everything is in one world setting: per session, per player, per die size, how often each face
-came up. A count per face rather than a line per roll, so years of play stay a few kilobytes.
+Two world settings hold it all: per session, per player, per die size, how often each face came up.
+A session takes about 4 KB, a hundred of them about 400 KB. Only the running session is saved while
+people roll; the full ledger is written when a session starts, ends or is deleted.

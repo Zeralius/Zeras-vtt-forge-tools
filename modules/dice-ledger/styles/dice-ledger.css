@@ -6,6 +6,7 @@
 .dice-ledger header { display: flex; flex-direction: column; gap: 0.5rem; }
 .dice-ledger .status { margin: 0; display: flex; align-items: center; gap: 0.4rem; }
 .dice-ledger .status.recording i { color: #d9534f; }
+.dice-ledger header .hint { margin: 0; font-size: 0.85em; opacity: 0.75; }
 .dice-ledger .status.idle { opacity: 0.75; }
 .dice-ledger .buttons { display: flex; gap: 0.5rem; }
 .dice-ledger .buttons button { flex: 0 1 auto; }
@@ -19,11 +20,12 @@
 .dice-ledger table { width: 100%; border-collapse: collapse; }
 .dice-ledger th, .dice-ledger td { padding: 0.2rem 0.4rem; text-align: right; }
 .dice-ledger th:first-child, .dice-ledger td:first-child { text-align: left; }
-.dice-ledger td.nat1 { color: #d9534f; font-weight: bold; }
-.dice-ledger td.nat20 { color: #3c9a5f; font-weight: bold; }
+.dice-ledger td.nat1 { color: color-mix(in srgb, #d9730d 55%, currentColor); font-weight: bold; }
+.dice-ledger td.nat20 { color: color-mix(in srgb, #2f86e0 55%, currentColor); font-weight: bold; }
 
 .dice-ledger .numbers { margin: 0 0 0.4rem; opacity: 0.85; }
 
+/* Orange for the 1 and blue for the highest: a pair that red-green colour blindness keeps apart. */
 /* A bar per face, scaled to the most common one, with a dashed line where a fair die would sit. */
 .dice-ledger .chart {
     position: relative; display: flex; align-items: flex-end; gap: 2px;
@@ -32,10 +34,10 @@
 .dice-ledger .bar { position: relative; flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; }
 .dice-ledger .bar .fill {
     display: block; width: 100%; min-height: 1px; border-radius: 2px 2px 0 0;
-    background: var(--color-warm-2, #c9593f); opacity: 0.85;
+    background: currentColor; opacity: 0.4;
 }
-.dice-ledger .bar.low .fill { background: #d9534f; opacity: 1; }
-.dice-ledger .bar.high .fill { background: #3c9a5f; opacity: 1; }
+.dice-ledger .bar.low .fill { background: #d9730d; opacity: 1; }
+.dice-ledger .bar.high .fill { background: #2f86e0; opacity: 1; }
 .dice-ledger .bar .face {
     position: absolute; bottom: -1.1rem; left: 0; right: 0;
     font-size: 0.7rem; text-align: center; opacity: 0.8;
