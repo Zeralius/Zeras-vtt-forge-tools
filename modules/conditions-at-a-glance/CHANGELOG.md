@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.2.0
 
 - **Rounds and repeat saves go onto one condition only.** They used to stay set, so the next
   condition got them too, and a click couldn't take a condition off.
