@@ -125,6 +125,51 @@ test('meows-kit: tokens on a scene more than once are numbered across its fights
     assert.deepEqual([nameOf('g', 'Goblin'), nameOf('b', 'Boss'), nameOf('g', 'Goblin'), nameOf('g', 'Goblin')], ['Goblin (1)', 'Boss', 'Goblin (2)', 'Goblin (3)']);
 });
 
+test('meows-kit: an update finds things by file, then name, then size, and takes none twice', () => {
+    const candidates = [
+        { doc: 'copy', keys: ['f:a', 'name:A (Copy)'] },
+        { doc: 'a', keys: ['f:a', 'name:A'] },
+        { doc: 'b', keys: ['f:b.png', 'name:B', 'bytes:5'] },
+        { doc: 'c', keys: ['f:c', 'name:C', 'bytes:9'] }
+    ];
+    const found = meows.matchItems([['f:b.webp', 'name:B'], ['f:a', 'name:A'], ['f:new', 'name:New', 'bytes:9'], ['f:x', 'name:A', undefined]], candidates);
+    assert.deepEqual([...found].sort(), [[0, 'b'], [1, 'a'], [2, 'c']]);
+    assert.equal(meows.matchItems([['f:a']]).size, 0);
+});
+
+test('meows-kit: an update changes what Meows changed and leaves what the GM changed', () => {
+    const before = { name: 'Inn', fit: '1', src: 'a' };
+    assert.deepEqual(meows.changedFields({ name: 'Inn', fit: '2', src: 'a' }, before, { name: 'My inn', fit: '1', src: 'b' }), ['fit']);
+    assert.deepEqual(meows.changedFields({ name: 'Inn', fit: '2' }, undefined, { name: 'My inn', fit: '1' }, ['name']), ['fit']);
+    assert.deepEqual(meows.changedFields({ fit: '2' }, before, { fit: '2' }), []);
+});
+
+test('meows-kit: only the monsters that were added are placed', () => {
+    const groups = [{ name: 'Goblin', token: 'g', count: 5 }, { name: 'Boss', token: 'b' }, { name: 'Goblin', token: 'g', count: 1 }];
+    assert.deepEqual(meows.addedGroups(groups, [['Goblin', 3], ['Boss', 1]]), [{ name: 'Goblin', token: 'g', count: 2 }, { name: 'Goblin', token: 'g', count: 1 }]);
+    assert.deepEqual(meows.addedGroups(groups, meows.groupCounts(groups)), []);
+    const text = meows.runSheetPage({ groups, lines: ['A trap'], notes: '- **not** one' }, 'Inn', { onTheMap: 'On the map:' });
+    assert.deepEqual(meows.countsFromText(text), [['Goblin', 6], ['Boss', 1]]);
+});
+
+test('meows-kit: added tokens pass over squares that are taken, and count on', () => {
+    const fights = [{ groups: [{ token: 'g', name: 'Goblin', count: 3 }] }];
+    const spots = meows.layoutTokens(fights, { step: 100, sceneWidth: 500, taken: [{ x: 100, y: 100, width: 200, height: 200 }] });
+    assert.deepEqual(spots.map(({ x, y }) => [x, y]), [[300, 100], [300, 200], [100, 300]]);
+    assert.equal(meows.highestNumber('Goblin', ['Goblin (2)', 'Goblin (7)', 'Goblin King (9)']), 7);
+    assert.equal(meows.highestNumber('Goblin', ['Goblin', 'Goblin', 'Boss']), 2);
+    assert.equal(meows.highestNumber('Goblin', []), 0);
+    assert.equal(meows.numberer([{ groups: [{ token: 'g' }] }], () => 7)('g', 'Goblin'), 'Goblin (8)');
+});
+
+test('meows-kit: a page the GM edited is told from one nobody touched', () => {
+    const page = (markdown, hash, _stats) => ({ text: { markdown }, flags: { 'meows-kit': { hash } }, _stats });
+    assert.equal(meows.untouched(page('a\r\nb\n', meows.textHash('a\nb'))), true);
+    assert.equal(meows.untouched(page('a c', meows.textHash('a b'))), false);
+    assert.equal(meows.untouched(page('a', undefined, { createdTime: 1, modifiedTime: 2 })), true);
+    assert.equal(meows.untouched(page('a', undefined, { createdTime: 1, modifiedTime: 5000 })), false);
+});
+
 test('meows-kit: old paths name the kits they came from', () => {
     const old = 'modules/meows-kit/kits/';
     assert.deepEqual(meows.kitNames([`${old}Der%20Keller/maps/a.png`, `${old}Der Keller/b.png`, `${old}Zwei/c.png`]), ['Der Keller', 'Zwei']);

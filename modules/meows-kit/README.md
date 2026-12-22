@@ -36,8 +36,19 @@ There is no way to write into a running Foundry from outside, and writing its da
 runs corrupts the world. That is why the interface is a folder: it can be uploaded from the import
 window, dropped on the server by hand, or written there by Meows once it can reach the server.
 
-Importing a kit that is already in the world asks first, rather than quietly making a second
-set of everything.
+## Changing a kit you already imported
+
+Change it in Meows, *Write for Foundry* again, import the same folder again and choose **Update**:
+
+- New maps, handouts, notes, tokens and fights are added, and a new fight's tokens are placed hidden.
+  Two more goblins in an old fight are two more tokens on the map.
+- A map that got a new picture, size or grid is changed in place. Walls, lights and tokens move along
+  with it. Check them when the picture was cropped or got a frame.
+- What you changed in Foundry stays: names, scene settings, character sheets, pages you edited. When a
+  page changed on both sides, yours stays and a message names it.
+- Nothing is deleted. A message lists what is no longer in the kit.
+
+**Import a second set** makes everything once more, next to the first.
 
 ## Kits from 0.1.0 and 0.2.0
 
@@ -46,8 +57,7 @@ updates the module. If you still have the old version, copy the kits out of ther
 or make sure Meows still has them under its exports.
 
 If the pictures are gone after the update, the GM is asked on start whether to repair the world. Say
-yes, then import the same kit folder again from your computer, and answer no when asked whether to
-import it a second time. The scenes, tokens, actors and handouts find their pictures again.
+yes, then import the same kit folder again from your computer and choose **Update**. The scenes, tokens, actors and handouts find their pictures again.
 
 If the old folder is still there, the pictures are copied to `worlds/<your world>/meows-kits/`
 instead and everything is pointed at the copies.
@@ -59,4 +69,4 @@ await game.modules.get('meows-kit').api.importKit('worlds/my-world/meows-kits/ce
 ```
 
 A second argument says what to do when the kit is already imported: `{ ifExists: 'ask' }`
-(the default), `'skip'`, or `'again'`.
+(the default), `'update'`, `'skip'`, or `'again'`.

@@ -13,7 +13,7 @@ with a specific system say so.
 | --- | --- | --- | --- |
 | [HP & AC in Bar](modules/hp-in-bar) | `hp-in-bar` | D&D 5e | 1.3.3 |
 | [Flipside](modules/flipside) | `flipside` | Any | 0.2.0 |
-| [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.3.0 |
+| [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.4.0 |
 | [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.2.0 |
 | [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | 0.2.0 |
 | [Purse](modules/purse) | `purse` | D&D 5e | 0.1.0 |

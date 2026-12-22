@@ -2,6 +2,14 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
+## Unreleased
+
+- **Update a kit you already imported.** Change it in Meows, import the folder again and choose
+  *Update*: new maps, notes, monsters and fights come in, changed ones are changed in place, and walls,
+  moved tokens, character sheets and pages you edited stay. Nothing is deleted. Works for kits imported
+  with older versions too, and gives scenes that 0.2.0 left empty on Foundry 14 their maps.
+- From a macro: `importKit(folder, { ifExists: 'update' })`.
+
 ## 0.3.0
 
 **Before you update:** kits imported with 0.1.0 or 0.2.0 may be in `modules/meows-kit/kits/`, and

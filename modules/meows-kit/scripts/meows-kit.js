@@ -253,7 +253,7 @@ async function pickAndImport() {
  * Reads kit.json from the folder and builds everything it describes.
  *
  * `ifExists` decides what happens when the kit was imported before: 'ask' (the default) asks the
- * GM, 'skip' does nothing, 'again' makes a second set anyway.
+ * GM, 'update' brings that import up to date, 'skip' does nothing, 'again' makes a second set.
  */
 export function importKit(folder, options) {
     return oneAtATime(() => buildKit(folder, options));
@@ -286,6 +286,7 @@ async function buildKit(folder, { ifExists = 'ask' } = {}) {
 
     const title = kit.title || shownFolder.split('/').pop();
 
+    let world = null;   // what an earlier import made, when this one is to update it
     const unfinished = game.folders.filter(f => f.getFlag(MODULE_ID, 'unfinished') && f.getFlag(MODULE_ID, 'kit') === base);
     if (unfinished.length && ifExists !== 'again') {
         if (ifExists === 'skip') return null;
@@ -297,30 +298,38 @@ async function buildKit(folder, { ifExists = 'ask' } = {}) {
         for (const old of unfinished) await old.delete({ deleteSubfolders: true, deleteContents: true });
     } else if (ifExists !== 'again' && alreadyImported(base)) {
         if (ifExists === 'skip') return null;
-        const again = await foundry.applications.api.DialogV2.confirm({
+        const choice = ifExists === 'update' ? 'update' : await foundry.applications.api.DialogV2.wait({
             window: { title: game.i18n.localize('MEOWSKIT.AlreadyImportedTitle') },
-            content: `<p>${game.i18n.format('MEOWSKIT.AlreadyImported', { title: foundry.utils.escapeHTML(title) })}</p>`
+            content: `<p>${game.i18n.format('MEOWSKIT.AlreadyImported', { title: foundry.utils.escapeHTML(title) })}</p>`,
+            rejectClose: false,
+            buttons: [
+                { action: 'update', icon: 'fas fa-rotate', label: 'MEOWSKIT.Update', default: true },
+                { action: 'again', icon: 'fas fa-copy', label: 'MEOWSKIT.Again' },
+                { action: 'cancel', icon: 'fas fa-xmark', label: 'MEOWSKIT.Cancel' }
+            ]
         });
-        if (!again) return null;
+        if (choice === 'update') world = await kitInWorld(base, title);
+        else if (choice !== 'again') return null;
     }
 
     const folders = [];
     const failed = [];          // names of what could not be made
     // Marked until the import is through, so one cut off by a reload can be told from a whole one.
+    // An update isn't: running it again picks up where it stopped.
     const makeFolder = async type => {
-        const folder = await Folder.create({ name: title, type, sorting: 'm', color: '#6b4e2a', flags: { [MODULE_ID]: { kit: base, unfinished: true } } });
+        const folder = await Folder.create({ name: title, type, sorting: 'm', color: '#6b4e2a', flags: { [MODULE_ID]: { kit: base, ...(world ? {} : { unfinished: true }) } } });
         folders.push(folder);
         return folder;
     };
     const steps = ['scenes', 'handouts', 'notes', 'tokens', 'encounters'].reduce((sum, key) => sum + (kit[key]?.length ?? 0), 0);
-    const progress = progressBar(game.i18n.format('MEOWSKIT.Importing', { title }), steps);
-    let made;
+    const progress = progressBar(game.i18n.format(world ? 'MEOWSKIT.Updating' : 'MEOWSKIT.Importing', { title }), steps);
+    let made, report;
     try {
-        made = await makeEverything(kit, { title, fileUrl, makeFolder, failed, progress });
+        ({ made, report } = await makeEverything(kit, { title, base, fileUrl, makeFolder, failed, progress, world }));
     } finally {
         progress.end();
     }
-    for (const done of folders) await done.unsetFlag(MODULE_ID, 'unfinished');
+    if (!world) for (const done of folders) await done.unsetFlag(MODULE_ID, 'unfinished');
 
     const missing = await missingPictures(kit, fileUrl);
     if (missing.length) {
@@ -331,51 +340,76 @@ async function buildKit(folder, { ifExists = 'ask' } = {}) {
         ui.notifications.warn(game.i18n.format('MEOWSKIT.SomeFailed', { names: failed.join(', ') }), { permanent: true });
     }
 
-    ui.notifications.info(game.i18n.format('MEOWSKIT.Done', { title, ...made }));
-    console.log(`${MODULE_ID} | imported "${title}" from ${base}:`, made);
+    if (report.kept.length) ui.notifications.warn(game.i18n.format('MEOWSKIT.Kept', { names: report.kept.join(', ') }), { permanent: true });
+    if (report.resized.length) ui.notifications.warn(game.i18n.format('MEOWSKIT.Resized', { names: report.resized.join(', ') }), { permanent: true });
+    if (report.leftover.length) ui.notifications.info(game.i18n.format('MEOWSKIT.Leftover', { names: report.leftover.join(', ') }), { permanent: true });
+    if (report.repainted) ui.notifications.info(game.i18n.localize('MEOWSKIT.Repainted'), { permanent: true });
+
+    const something = Object.values(made).some(count => count > 0);
+    ui.notifications.info(game.i18n.format(!world ? 'MEOWSKIT.Done' : something ? 'MEOWSKIT.UpdateDone' : 'MEOWSKIT.UpdateNothing', { title, ...made }));
+    console.log(`${MODULE_ID} | ${world ? 'updated' : 'imported'} "${title}" from ${base}:`, made, report);
     // Meows up to 6.4.0 puts kits for a server in the module folder. Get them out right away.
     if (base.startsWith(`${OLD_KITS_ROOT}/`)) await relocateOldKits();
     return made;
 }
 
-/** The scenes, journal entries, actors and tokens a kit describes. Adds what fails to `failed`. */
-async function makeEverything(kit, { title, fileUrl, makeFolder, failed, progress }) {
-    const made = { scenes: 0, journals: 0, actors: 0, tokens: 0 };
+/**
+ * The scenes, journal entries, actors and tokens a kit describes. What fails is added to `failed`.
+ *
+ * With `world` (from `kitInWorld`) it brings an earlier import up to date instead: what is there
+ * already is changed only where the kit changed since, what is new is made, nothing is deleted.
+ */
+async function makeEverything(kit, { title, base, fileUrl, makeFolder, failed, progress, world = null }) {
+    const made = { scenes: 0, journals: 0, actors: 0, tokens: 0, updated: 0 };
+    const report = { kept: [], resized: [], leftover: [], repainted: 0 };
+    const source = file => `${home(base)}/${encodePath(file)}`;
     const scenes = new Map();   // map file -> Scene
     const actors = new Map();   // token file -> Actor
 
     // One folder per document type, all named after the kit, since Foundry folders are per type.
-    const sceneFolder = kit.scenes?.length ? await makeFolder('Scene') : null;
+    const folders = {};
+    const folderFor = async type => (folders[type] ??= world?.folders[type] ?? await makeFolder(type)).id;
 
-    for (const [index, map] of (kit.scenes ?? []).entries()) {
+    const maps = kit.scenes ?? [];
+    const handouts = kit.handouts ?? [];
+    const tokens = kit.tokens ?? [];
+    // A picture renamed in Meows has a new file and a new name, but still the same size.
+    const sizes = new Map(await Promise.all([...maps, ...handouts, ...tokens].map(async ({ file }) => [file, await fileSize(fileUrl(file))])));
+    const sizeKey = file => sizes.get(file) && `bytes:${sizes.get(file)}`;
+    const oldScenes = matchItems(maps.map(m => [source(m.file), `name:${m.name}`, sizeKey(m.file)]), world?.scenes);
+    for (const [index, map] of maps.entries()) {
         progress.step(map.name);
         const fit = fitGrid(map);
         if (fit.scale !== 1) console.log(`${MODULE_ID} | ${map.name}: scaled by ${fit.scale.toFixed(3)} so the grid is a whole ${fit.gridSize} px`);
-        const data = {
-            name: map.name,
-            folder: sceneFolder?.id,
-            width: fit.width,
-            height: fit.height,
-            // A picture moved back needs room beside it, or its edge is cut off. Foundry rounds
-            // the padding up to whole squares, so its smallest step is one square or a few.
-            padding: fit.offsetX || fit.offsetY ? 0.05 : 0,
-            // In the evening's order, which the names alone don't give.
-            sort: (index + 1) * SORT_STEP,
-            // The grid starts at the canvas's corner; the map's own lines start a few pixels
-            // in. Moving the picture back by that much puts the two on top of each other.
-            ...backgroundData(fileUrl(map.file), fit.offsetX, fit.offsetY),
-            grid: {
-                type: fit.gridless ? CONST.GRID_TYPES.GRIDLESS : CONST.GRID_TYPES.SQUARE,
-                size: fit.gridSize
-            },
-            // A kit has no walls or lights, and without this players see nothing but black.
-            environment: { globalLight: { enabled: true } },
-            navigation: false,
-            navName: map.name
-        };
-        if (map.caption) data.flags = { [MODULE_ID]: { caption: map.caption } };
+        // What the kit says, kept on the scene so the next update knows what Meows changed.
+        const now = { name: map.name, src: fileUrl(map.file), fit: fitKey(fit), caption: map.caption || '', bytes: sizes.get(map.file) };
         try {
-            const scene = await Scene.create(data);
+            const old = oldScenes.get(index);
+            if (old) {
+                scenes.set(map.file, old);
+                if (await updateScene(old, fit, now, source(map.file), report)) made.updated++;
+                continue;
+            }
+            const scene = await Scene.create({
+                name: map.name,
+                folder: await folderFor('Scene'),
+                width: fit.width,
+                height: fit.height,
+                // A picture moved back needs room beside it, or its edge is cut off. Foundry rounds
+                // the padding up to whole squares, so its smallest step is one square or a few.
+                padding: fit.offsetX || fit.offsetY ? 0.05 : 0,
+                // In the evening's order, which the names alone don't give.
+                sort: (index + 1) * SORT_STEP,
+                // The grid starts at the canvas's corner; the map's own lines start a few pixels
+                // in. Moving the picture back by that much puts the two on top of each other.
+                ...backgroundData(now.src, fit.offsetX, fit.offsetY),
+                grid: { type: gridType(fit), size: fit.gridSize },
+                // A kit has no walls or lights, and without this players see nothing but black.
+                environment: { globalLight: { enabled: true } },
+                navigation: false,
+                navName: map.name,
+                flags: { [MODULE_ID]: { source: source(map.file), made: now, caption: now.caption } }
+            });
             scenes.set(map.file, scene);
             made.scenes++;
         } catch (error) {
@@ -384,22 +418,54 @@ async function makeEverything(kit, { title, fileUrl, makeFolder, failed, progres
         }
     }
 
-    const journalItems = (kit.handouts?.length ?? 0) + (kit.notes?.length ?? 0) + (kit.encounters?.length ?? 0);
-    const journalFolder = journalItems ? await makeFolder('JournalEntry') : null;
+    // The run sheet: one journal entry per scene that has fights on it, a page per fight; fights
+    // on no map go in an entry named after the kit.
+    const sheets = new Map();   // map file, or '' -> its fights
+    for (const encounter of kit.encounters ?? []) {
+        const file = scenes.has(encounter.map) ? encounter.map : '';
+        if (!sheets.has(file)) sheets.set(file, []);
+        sheets.get(file).push(encounter);
+    }
+    const notes = await Promise.all((kit.notes ?? []).map(async file => {
+        const note = { file, name: file.split('/').pop().replace(/\.md$/i, '') };
+        try {
+            const response = await fetch(fileUrl(file), { cache: 'no-store' });
+            if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+            note.markdown = await response.text();
+        } catch (error) {
+            note.error = error;
+        }
+        return note;
+    }));
+    const sheetName = file => file
+        ? game.i18n.format('MEOWSKIT.RunSheetFor', { scene: scenes.get(file).name })
+        : game.i18n.format('MEOWSKIT.RunSheet', { title });
+    // A scene leads to its run sheet, whatever either is called by now.
+    const linked = new Map([...scenes].filter(([, scene]) => scene.journal).map(([file, scene]) => [scene.journal.id, source(`#${file}`)]));
+    const journalKeys = [
+        ...handouts.map(h => [source(h.file), `image:${h.name}`, sizeKey(h.file)]),
+        ...notes.map(n => [source(n.file), `text:${n.name}`, n.markdown && `hash:${textHash(n.markdown)}`]),
+        ...[...sheets.keys()].map(file => [source(`#${file}`), `text:${sheetName(file)}`])
+    ];
+    const oldEntries = matchItems(journalKeys, world?.journals.map(({ doc, keys }) => ({ doc, keys: [...keys, linked.get(doc.id)] })));
     let entries = 0;   // handouts, then notes, then the run sheets, in the kit's order
 
-    for (const handout of kit.handouts ?? []) {
+    for (const handout of handouts) {
         progress.step(handout.name);
+        const index = entries++;
+        const src = fileUrl(handout.file);
+        const now = { name: handout.name, src, caption: handout.caption || '', bytes: sizes.get(handout.file) };
         try {
+            const old = oldEntries.get(index);
+            if (old) {
+                if (await updateHandout(old, now, source(handout.file), report)) made.updated++;
+                continue;
+            }
             await JournalEntry.create({
                 name: handout.name,
-                folder: journalFolder?.id, sort: ++entries * SORT_STEP,
-                pages: [{
-                    name: handout.name,
-                    type: 'image',
-                    src: fileUrl(handout.file),
-                    image: { caption: handout.caption || '' }
-                }]
+                folder: await folderFor('JournalEntry'), sort: (index + 1) * SORT_STEP,
+                pages: [{ name: handout.name, type: 'image', src, image: { caption: now.caption } }],
+                flags: { [MODULE_ID]: { source: source(handout.file), made: now } }
             });
             made.journals++;
         } catch (error) {
@@ -408,126 +474,498 @@ async function makeEverything(kit, { title, fileUrl, makeFolder, failed, progres
         }
     }
 
-    for (const note of kit.notes ?? []) {
-        progress.step(note);
+    for (const { file, name, markdown, error: unread } of notes) {
+        progress.step(file);
+        const index = entries++;
         try {
-            const response = await fetch(fileUrl(note), { cache: 'no-store' });
-            if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-            const markdown = await response.text();
-            const name = note.split('/').pop().replace(/\.md$/i, '');
+            if (unread) throw unread;
+            const old = oldEntries.get(index);
+            if (old) {
+                const page = old.pages.contents.find(p => p.type === 'text');
+                const formerName = decodePath((old.getFlag(MODULE_ID, 'source') ?? '').split('/').pop()).replace(/\.md$/i, '');
+                const rename = formerName !== name && old.name === formerName;
+                await old.update({ ...(rename ? { name } : {}), flags: { [MODULE_ID]: { source: source(file) } } });
+                const changed = page && await updatePage(page, markdown, report, name);
+                if (page && rename) await page.update({ name });
+                if (changed || rename) made.updated++;
+                continue;
+            }
             await JournalEntry.create({
                 name,
-                folder: journalFolder?.id, sort: ++entries * SORT_STEP,
-                pages: [markdownPage(name, markdown)]
+                folder: await folderFor('JournalEntry'), sort: (index + 1) * SORT_STEP,
+                pages: [markdownPage(name, markdown)],
+                flags: { [MODULE_ID]: { source: source(file) } }
             });
             made.journals++;
         } catch (error) {
-            console.error(`${MODULE_ID} | note ${note}`, error);
-            ui.notifications.warn(game.i18n.format('MEOWSKIT.NoteFailed', { note, error: error.message }));
+            console.error(`${MODULE_ID} | note ${file}`, error);
+            ui.notifications.warn(game.i18n.format('MEOWSKIT.NoteFailed', { note: file, error: error.message }));
         }
     }
 
-    if (game.settings.get(MODULE_ID, 'makeActors') && kit.tokens?.length) {
+    const renamed = new Map();   // a monster's name at the last import -> its name now
+    if (game.settings.get(MODULE_ID, 'makeActors') && tokens.length) {
         const type = firstActorType(game.documentTypes?.Actor ?? Object.keys(CONFIG.Actor.dataModels ?? {}));
-        if (type) {
-            const actorFolder = await makeFolder('Actor');
-            for (const token of kit.tokens) {
-                progress.step(token.name);
-                try {
-                    const src = fileUrl(token.file);
-                    const actor = await Actor.create({
-                        name: token.name,
-                        type,
-                        folder: actorFolder.id,
-                        img: src,
-                        prototypeToken: {
-                            name: token.name,
-                            texture: { src },
-                            disposition: dispositionOf(token.side)
-                        }
-                    });
-                    actors.set(token.file, actor);
-                    made.actors++;
-                } catch (error) {
-                    console.error(`${MODULE_ID} | token ${token.name}`, error);
-                    failed.push(token.name);
-                }
-            }
-        } else {
-            ui.notifications.warn(game.i18n.localize('MEOWSKIT.NoActorType'));
-        }
-    }
-
-    // The run sheet: one journal entry per scene that has fights on it, a page per fight,
-    // linked from the scene so the notes button on the scene opens it; fights on no map go in
-    // an entry named after the kit. The tokens are placed hidden in rows along the top, a row
-    // per fight, so the GM drags them where they go and reveals them when the fight starts.
-    if (kit.encounters?.length) {
-        const bySceneFile = new Map();
-        for (const encounter of kit.encounters) {
-            const key = scenes.has(encounter.map) ? encounter.map : '';
-            if (!bySceneFile.has(key)) bySceneFile.set(key, []);
-            bySceneFile.get(key).push(encounter);
-        }
-        const tokenByFile = new Map((kit.tokens ?? []).map(t => [t.file, t]));
-        const labels = {
-            onTheMap: game.i18n.localize('MEOWSKIT.OnTheMap'),
-            unnamed: game.i18n.localize('MEOWSKIT.UnnamedFight')
-        };
-
-        for (const [file, fights] of bySceneFile) {
-            const scene = file ? scenes.get(file) : null;
-            const name = scene ? game.i18n.format('MEOWSKIT.RunSheetFor', { scene: scene.name }) : game.i18n.format('MEOWSKIT.RunSheet', { title });
-            progress.step(name);
-            const pages = fights.map(f => markdownPage(f.name || labels.unnamed, runSheetPage(f, scene?.name, labels)));
+        if (!type) ui.notifications.warn(game.i18n.localize('MEOWSKIT.NoActorType'));
+        const oldActors = matchItems(tokens.map(t => [source(t.file), `name:${t.name}`, sizeKey(t.file)]), world?.actors);
+        for (const [index, token] of tokens.entries()) {
+            if (!type) break;
+            progress.step(token.name);
+            const src = fileUrl(token.file);
+            const now = { name: token.name, src, disposition: dispositionOf(token.side), bytes: sizes.get(token.file) };
             try {
-                const entry = await JournalEntry.create({ name, folder: journalFolder?.id, sort: ++entries * SORT_STEP, pages });
-                made.journals++;
-                if (scene) await scene.update({ journal: entry.id });
+                const old = oldActors.get(index);
+                if (old) {
+                    actors.set(token.file, old);
+                    renamed.set(old.getFlag(MODULE_ID, 'made')?.name ?? old.name, token.name);
+                    if (await updateActor(old, now, source(token.file), home(base), report)) made.updated++;
+                    continue;
+                }
+                const actor = await Actor.create({
+                    name: token.name,
+                    type,
+                    folder: await folderFor('Actor'),
+                    img: src,
+                    prototypeToken: { name: token.name, texture: { src }, disposition: now.disposition },
+                    flags: { [MODULE_ID]: { source: source(token.file), made: now } }
+                });
+                actors.set(token.file, actor);
+                made.actors++;
             } catch (error) {
-                console.error(`${MODULE_ID} | run sheet ${name}`, error);
-                failed.push(name);
-            }
-
-            if (!scene || !game.settings.get(MODULE_ID, 'placeTokens')) continue;
-
-            // A token's footprint in grid squares: its actor's prototype size where there is an
-            // actor, one square otherwise.
-            const sizeOf = tokenFile => {
-                const prototype = actors.get(tokenFile)?.prototypeToken;
-                return { width: prototype?.width || 1, height: prototype?.height || 1 };
-            };
-            const spots = layoutTokens(fights, { step: scene.grid.size, sceneWidth: scene.width, origin: firstSquare(scene), sizeOf });
-
-            const placed = [];
-            const nameOf = numberer(fights);
-            for (const { group, x, y } of spots) {
-                const actor = actors.get(group.token);
-                if (actor) {
-                    const doc = await actor.getTokenDocument({ x, y, hidden: true });
-                    placed.push({ ...doc.toObject(), name: nameOf(group.token, doc.name) });
-                } else {
-                    placed.push({
-                        name: nameOf(group.token, group.name),
-                        x, y, hidden: true,
-                        texture: { src: fileUrl(group.token) },
-                        disposition: dispositionOf(tokenByFile.get(group.token)?.side)
-                    });
-                }
-            }
-            if (placed.length) {
-                try {
-                    await scene.createEmbeddedDocuments('Token', placed);
-                    made.tokens += placed.length;
-                } catch (error) {
-                    console.error(`${MODULE_ID} | tokens on ${scene.name}`, error);
-                    ui.notifications.warn(game.i18n.format('MEOWSKIT.TokensFailed', { name: scene.name, error: error.message }));
-                }
+                console.error(`${MODULE_ID} | token ${token.name}`, error);
+                failed.push(token.name);
             }
         }
     }
 
-    return made;
+    const labels = {
+        onTheMap: game.i18n.localize('MEOWSKIT.OnTheMap'),
+        unnamed: game.i18n.localize('MEOWSKIT.UnnamedFight')
+    };
+    for (const [file, fights] of sheets) {
+        const scene = file ? scenes.get(file) : null;
+        const name = sheetName(file);
+        progress.step(name);
+        const index = entries++;
+        // Written with the kit's name for the map, so renaming the scene here is no change to the text.
+        const mapName = maps.find(m => m.file === file)?.name;
+        const pages = fights.map(fight => {
+            const page = markdownPage(fight.name || labels.unnamed, runSheetPage(fight, mapName, labels));
+            Object.assign(page.flags[MODULE_ID], { fight: page.name, groups: groupCounts(fight.groups) });
+            return page;
+        });
+
+        // The fights with tokens still to place: all of a new sheet, only what was added to an old one.
+        let toPlace = fights;
+        try {
+            const old = oldEntries.get(index);
+            if (old) {
+                toPlace = await updateSheet(old, fights, pages, { made, report, renamed });
+                if (!old.getFlag(MODULE_ID, 'source')) await old.setFlag(MODULE_ID, 'source', source(`#${file}`));
+                if (scene && !scene.journal) await scene.update({ journal: old.id });
+            } else {
+                const entry = await JournalEntry.create({
+                    name, folder: await folderFor('JournalEntry'), sort: (index + 1) * SORT_STEP, pages,
+                    flags: { [MODULE_ID]: { source: source(`#${file}`) } }
+                });
+                made.journals++;
+                // The notes button on the scene opens it. A journal the GM linked instead stays.
+                if (scene && !scene.journal) await scene.update({ journal: entry.id });
+            }
+        } catch (error) {
+            console.error(`${MODULE_ID} | run sheet ${name}`, error);
+            failed.push(name);
+            if (world) continue;
+        }
+
+        if (scene && game.settings.get(MODULE_ID, 'placeTokens')) {
+            made.tokens += await placeTokens(scene, toPlace, { actors, tokens, fileUrl });
+        }
+    }
+
+    if (world) {
+        report.leftover.push(
+            ...leftovers(home(base), world.scenes, maps.map(m => source(m.file)), oldScenes),
+            ...leftovers(home(base), world.journals, journalKeys.map(([key]) => key), oldEntries),
+            ...leftovers(home(base), world.actors, tokens.map(t => source(t.file)), actors)
+        );
+    }
+    return { made, report };
+}
+
+/** Puts the fights' tokens on the scene, hidden, in rows along the top. Returns how many. */
+async function placeTokens(scene, fights, { actors, tokens, fileUrl }) {
+    // A token's footprint in grid squares: its actor's prototype size where there is an actor,
+    // one square otherwise.
+    const sizeOf = tokenFile => {
+        const prototype = actors.get(tokenFile)?.prototypeToken;
+        return { width: prototype?.width || 1, height: prototype?.height || 1 };
+    };
+    const step = scene.grid.size;
+    const there = scene.tokens.contents;
+    const taken = there.map(t => ({ x: t.x, y: t.y, width: t.width * step, height: t.height * step }));
+    const spots = layoutTokens(fights, { step, sceneWidth: scene.width, origin: firstSquare(scene), sizeOf, taken });
+    const nameOf = numberer(fights, name => highestNumber(name, there.map(t => t.name)));
+
+    const placed = [];
+    for (const { group, x, y } of spots) {
+        const actor = actors.get(group.token);
+        if (actor) {
+            const doc = await actor.getTokenDocument({ x, y, hidden: true });
+            placed.push({ ...doc.toObject(), name: nameOf(group.token, doc.name) });
+        } else {
+            placed.push({
+                name: nameOf(group.token, group.name),
+                x, y, hidden: true,
+                texture: { src: fileUrl(group.token) },
+                disposition: dispositionOf(tokens.find(t => t.file === group.token)?.side)
+            });
+        }
+    }
+    if (!placed.length) return 0;
+    try {
+        await scene.createEmbeddedDocuments('Token', placed);
+        return placed.length;
+    } catch (error) {
+        console.error(`${MODULE_ID} | tokens on ${scene.name}`, error);
+        ui.notifications.warn(game.i18n.format('MEOWSKIT.TokensFailed', { name: scene.name, error: error.message }));
+        return 0;
+    }
+}
+
+// ---- bringing an earlier import up to date ----
+
+/** Where a kit's file lives, whether the path is from before or after the kits left the module folder. */
+function home(src) {
+    return encodePath(relocatedPath(decodePath(src ?? ''), kitsRoot()) ?? src ?? '');
+}
+
+/**
+ * What the world has of a kit: its folders, and every document that may be part of it with the
+ * keys it can be recognised by. Newest first, so of two sets the later one is brought up to date.
+ */
+async function kitInWorld(base, title) {
+    const flagged = game.folders.filter(f => home(f.getFlag(MODULE_ID, 'kit')) === home(base));
+    const folders = {};
+    const inFolder = {};
+    for (const type of ['Scene', 'JournalEntry', 'Actor']) {
+        // 0.2.0 left no mark on its folders, only the kit's name.
+        let own = flagged.filter(f => f.type === type);
+        if (!own.length) own = game.folders.filter(f => f.type === type && f.name === title && !f.getFlag(MODULE_ID, 'kit'));
+        folders[type] = own.sort(newestFirst)[0];
+        inFolder[type] = doc => own.some(f => f.id === doc.folder?.id);
+    }
+    const candidates = (collection, type, keysOf) => Promise.all(collection.contents.sort(newestFirst).map(async doc => {
+        const flag = doc.getFlag(MODULE_ID, 'source');
+        const picture = pictureOf(doc);
+        const ours = home(flag ?? picture).startsWith(`${home(base)}/`);
+        // Up to 0.3.0 no size was kept, but the old picture is still in the kit's folder.
+        const bytes = ours && (doc.getFlag(MODULE_ID, 'made')?.bytes ?? (!flag && await fileSize(encodePath(picture))));
+        return { doc, keys: [ours && flag && home(flag), bytes && `bytes:${bytes}`, ...keysOf(doc, inFolder[type](doc))].filter(Boolean) };
+    }));
+    return {
+        folders,
+        scenes: await candidates(game.scenes, 'Scene', (s, inside) => [...sceneImages(s).map(({ src }) => src && home(src)), inside && `name:${s.name}`]),
+        journals: await candidates(game.journal, 'JournalEntry', (j, inside) => {
+            const pages = j.pages.contents;
+            // The words of a note, by which one renamed in Meows is still known.
+            return [...pages.map(p => p.src && home(p.src)), inside && `${pages[0]?.type}:${j.name}`,
+                inside && pages.length === 1 && `hash:${pages[0].getFlag(MODULE_ID, 'hash')}`];
+        }),
+        actors: await candidates(game.actors, 'Actor', (a, inside) => [a.img && home(a.img), inside && `name:${a.name}`])
+    };
+}
+
+/** The picture a scene, journal entry or actor shows first. */
+function pictureOf(doc) {
+    if (doc.documentName === 'Scene') return sceneImages(doc)[0]?.src;
+    return doc.documentName === 'Actor' ? doc.img : doc.pages.contents[0]?.src;
+}
+
+/**
+ * Whether nobody has changed a document since it was made, by Foundry's own dates. The import
+ * itself comes back to some, and Foundry can take a moment, so two seconds still count as made.
+ */
+function asMade({ _stats }) {
+    return !!_stats?.createdTime && _stats.modifiedTime - _stats.createdTime < 2000;
+}
+
+/** The fields of a document from 0.3.0 or older that the GM may have changed, so they stay. */
+function unsureFields(doc, src, ...others) {
+    if (asMade(doc)) return ['bytes'];
+    // Meows names a picture's file after it, so a name like the file's is still the kit's.
+    const named = decodePath((src ?? '').split('/').pop()).replace(/\.[^.]+$/, '') === doc.name;
+    return ['bytes', ...others, ...(named ? [] : ['name'])];
+}
+
+function newestFirst(a, b) {
+    return (b._stats?.createdTime ?? 0) - (a._stats?.createdTime ?? 0);
+}
+
+/**
+ * Finds each item's document: by its first key where any document has that, then by its second,
+ * and so on. Of several, the one that fits the most keys wins. No document is taken twice.
+ * Returns item index -> document.
+ */
+export function matchItems(items, candidates = []) {
+    const found = new Map();
+    const taken = new Set();
+    const passes = Math.max(0, ...items.map(keys => keys.length));
+    for (let pass = 0; pass < passes; pass++) {
+        items.forEach((keys, index) => {
+            if (found.has(index) || !keys[pass]) return;
+            const fits = candidate => keys.filter(key => candidate.keys.includes(key)).length;
+            const best = candidates
+                .filter(c => !taken.has(c.doc) && c.keys.includes(keys[pass]))
+                .reduce((a, b) => (!a || fits(b) > fits(a) ? b : a), null);
+            if (!best) return;
+            found.set(index, best.doc);
+            taken.add(best.doc);
+        });
+    }
+    return found;
+}
+
+/** Names of what came from the kit and is in it no more. Older sets of the same things don't count. */
+function leftovers(base, candidates, current, matched) {
+    const used = new Set(matched.values());
+    return candidates.filter(({ doc }) => {
+        const source = home(doc.getFlag(MODULE_ID, 'source'));
+        return source.startsWith(`${base}/`) && !current.includes(source) && !used.has(doc);
+    }).map(({ doc }) => doc.name);
+}
+
+/**
+ * The fields to change: those the kit changed since the last import, and the document doesn't
+ * have yet. `before` is what the kit said then. Without it (0.3.0 and older) a field counts as
+ * changed when it differs, except those in `unsure`, where the GM may be the one who changed it.
+ */
+export function changedFields(now, before, current, unsure = []) {
+    return Object.keys(now).filter(key => (before ? now[key] !== before[key] : !unsure.includes(key)) && now[key] !== current[key]);
+}
+
+function gridType(fit) {
+    return fit.gridless ? CONST.GRID_TYPES.GRIDLESS : CONST.GRID_TYPES.SQUARE;
+}
+
+/** Size, grid and shift as one value: they only make sense together. */
+function fitKey(fit) {
+    return [fit.width, fit.height, gridType(fit), fit.gridSize, fit.offsetX, fit.offsetY].join(' ');
+}
+
+/** Whether a picture was drawn anew under the same name, seen from the file's size only. */
+function isRepainted(changed, before, now, report) {
+    const repainted = changed.includes('bytes') && !!before?.bytes && !!now.bytes && before.src === now.src;
+    if (repainted) report.repainted++;
+    return repainted;
+}
+
+/** Brings a scene up to date. Walls, lights and tokens move along with the picture. */
+async function updateScene(scene, fit, now, source, report) {
+    const before = scene.getFlag(MODULE_ID, 'made');
+    const levels = scenesHaveLevels();
+    const [shiftX, shiftY] = levels ? [scene.shiftX, scene.shiftY] : [scene.background.offsetX, scene.background.offsetY];
+    const images = sceneImages(scene);
+    const picture = images.find(({ src }) => src && (src === before?.src || home(src) === source)) ?? images[0];
+    const current = {
+        name: scene.name,
+        src: picture?.src ?? '',
+        fit: [scene.width, scene.height, scene.grid.type, scene.grid.size, shiftX, shiftY].join(' '),
+        caption: scene.getFlag(MODULE_ID, 'caption') ?? ''
+    };
+    const changed = changedFields(now, before, current, unsureFields(scene, picture?.src));
+    const repainted = isRepainted(changed, before, now, report);
+
+    const update = { flags: { [MODULE_ID]: { source, made: now } } };
+    const options = {};
+    if (changed.includes('name')) Object.assign(update, { name: now.name, navName: now.name });
+    if (changed.includes('caption')) update.flags[MODULE_ID].caption = now.caption;
+    if (changed.includes('fit')) {
+        Object.assign(update, { width: fit.width, height: fit.height, grid: { type: gridType(fit), size: fit.gridSize } });
+        if (levels) Object.assign(update, { shiftX: fit.offsetX, shiftY: fit.offsetY });
+        else update.background = { offsetX: fit.offsetX, offsetY: fit.offsetY };
+        if ((fit.offsetX || fit.offsetY) && !scene.padding) update.padding = 0.05;
+        options.autoReposition = true;
+        const placed = ['walls', 'lights', 'tokens', 'tiles', 'drawings', 'notes', 'sounds'].some(key => scene[key]?.size);
+        if (placed && (fit.width !== scene.width || fit.height !== scene.height)) report.resized.push(scene.name);
+    }
+    if (changed.includes('src') && !levels) update.background = { ...update.background, src: now.src };
+    await scene.update(update, options);
+    if (changed.includes('src') && levels) {
+        await scene.updateEmbeddedDocuments('Level', [{ _id: picture?.level ?? scene.initialLevel?.id, 'background.src': now.src }]);
+    }
+
+    if (repainted || changed.includes('src') || changed.includes('fit')) {
+        try {
+            // The old picture may still be loaded under this name. On the canvas it has to stay.
+            if (canvas.scene !== scene) await PIXI.Assets.unload(now.src);
+            const { thumb } = await scene.createThumbnail();
+            await scene.update({ thumb });
+        } catch (error) {
+            console.warn(`${MODULE_ID} | thumbnail of ${scene.name}`, error);
+        }
+    }
+    return repainted || changed.some(key => key !== 'bytes');
+}
+
+async function updateHandout(entry, now, source, report) {
+    const before = entry.getFlag(MODULE_ID, 'made');
+    const page = entry.pages.contents.find(p => p.type === 'image');
+    if (!page) return false;
+    const changed = changedFields(now, before, { name: entry.name, src: page.src, caption: page.image.caption ?? '' }, asMade(entry) && asMade(page) ? ['bytes'] : unsureFields(entry, page.src, 'caption'));
+    const repainted = isRepainted(changed, before, now, report);
+    await entry.update({ ...(changed.includes('name') ? { name: now.name } : {}), flags: { [MODULE_ID]: { source, made: now } } });
+    const update = { _id: page.id };
+    if (changed.includes('name')) update.name = now.name;
+    if (changed.includes('src')) update.src = now.src;
+    if (changed.includes('caption')) update['image.caption'] = now.caption;
+    const anything = Object.keys(update).length > 1;
+    if (anything) await entry.updateEmbeddedDocuments('JournalEntryPage', [update]);
+    return repainted || anything;
+}
+
+/** Brings an actor's name, picture and side up to date, and leaves the rest of the sheet alone. */
+async function updateActor(actor, now, source, base, report) {
+    const before = actor.getFlag(MODULE_ID, 'made');
+    const token = actor.prototypeToken;
+    const changed = changedFields(now, before, { name: actor.name, src: actor.img, disposition: token.disposition }, unsureFields(actor, actor.img, 'disposition'));
+    const repainted = isRepainted(changed, before, now, report);
+    // A picture the GM chose stays, on the sheet and on the token each for itself.
+    const ours = src => !src || src === before?.src || home(src).startsWith(`${base}/`);
+    const update = { flags: { [MODULE_ID]: { source, made: now } } };
+    const prototypeToken = {};
+    if (changed.includes('name')) {
+        if (!before || actor.name === before.name) update.name = now.name;
+        if (!before || token.name === before.name) prototypeToken.name = now.name;
+    }
+    if (changed.includes('src')) {
+        if (ours(actor.img)) update.img = now.src;
+        if (ours(token.texture.src)) prototypeToken.texture = { src: now.src };
+    }
+    if (changed.includes('disposition')) prototypeToken.disposition = now.disposition;
+    if (Object.keys(prototypeToken).length) update.prototypeToken = prototypeToken;
+    const anything = Object.keys(update).length > 1;   // counted first: Foundry adds to what it is given
+    await actor.update(update);
+    return repainted || anything;
+}
+
+/** A page's markdown. Up to 0.2.0 it was put where Foundry wants HTML. */
+function textOf(page) {
+    return page.text.markdown || page.text.content;
+}
+
+/** Whether nobody has edited a page since the module wrote it. */
+export function untouched(page) {
+    const mark = page.flags?.[MODULE_ID]?.hash;
+    if (mark) return textHash(textOf(page)) === mark;
+    // Written by 0.3.0 or older, without a mark: Foundry's own dates tell.
+    return asMade(page);
+}
+
+/** Gives a page the kit's new text, unless the GM has edited it. Then theirs stays, and is reported. */
+async function updatePage(page, markdown, report, name, flags = {}) {
+    const mark = page.getFlag(MODULE_ID, 'hash');
+    const hash = textHash(markdown);
+    const same = mark ? mark === hash : textHash(textOf(page)) === hash;
+    if (same) {
+        const text = page.text.markdown ? {} : { text: { markdown, content: markdownToHTML(markdown) } };
+        if (!mark || Object.keys(flags).length) await page.update({ ...text, flags: { [MODULE_ID]: { hash, ...flags } } });
+        return false;
+    }
+    if (!untouched(page)) {
+        // Said once for each new text from Meows, not at every update.
+        if (page.getFlag(MODULE_ID, 'declined') !== hash) report.kept.push(name);
+        await page.update({ flags: { [MODULE_ID]: { declined: hash, ...flags } } });
+        return false;
+    }
+    await page.update({ text: { markdown, content: markdownToHTML(markdown) }, flags: { [MODULE_ID]: { hash, ...flags } } });
+    return true;
+}
+
+/**
+ * Brings a run sheet up to date, page by page. Returns the fights with only the tokens that are
+ * new since the last import, so the ones already on the map are not placed again.
+ */
+async function updateSheet(entry, fights, pages, { made, report, renamed }) {
+    const countsOf = page => (page.getFlag(MODULE_ID, 'groups') ?? countsFromText(textOf(page)))
+        .map(([name, count]) => [renamed.get(name) ?? name, count]);
+    const old = matchItems(
+        // A renamed fight is still the same one when it has the same monsters.
+        fights.map((fight, i) => [`fight:${pages[i].name}`, countsKey(groupCounts(fight.groups))]),
+        entry.pages.contents.filter(p => p.type === 'text')
+            .map(doc => ({ doc, keys: [`fight:${doc.getFlag(MODULE_ID, 'fight') ?? doc.name}`, countsKey(countsOf(doc))] }))
+    );
+    const toPlace = [];
+    for (const [i, fight] of fights.entries()) {
+        const page = old.get(i);
+        const { fight: name, groups } = pages[i].flags[MODULE_ID];
+        if (!page) {
+            await entry.createEmbeddedDocuments('JournalEntryPage', [{ ...pages[i], sort: (i + 1) * SORT_STEP }]);
+            made.updated++;
+            toPlace.push(fight);
+            continue;
+        }
+        const before = countsOf(page);
+        const formerName = page.getFlag(MODULE_ID, 'fight') ?? page.name;
+        // The text first: renaming the page would make it look edited.
+        const rename = name !== formerName && page.name === formerName;
+        const changed = await updatePage(page, pages[i].text.markdown, report, name, { fight: name, groups });
+        if (rename) await page.update({ name });
+        if (changed || name !== formerName) made.updated++;
+        toPlace.push({ ...fight, groups: addedGroups(fight.groups, before) });
+    }
+    const used = new Set(old.values());
+    report.leftover.push(...entry.pages.contents
+        .filter(p => p.getFlag(MODULE_ID, 'groups') && !used.has(p) && !fights.some((_, i) => pages[i].name === p.getFlag(MODULE_ID, 'fight')))
+        .map(p => p.name));
+    return toPlace;
+}
+
+/** How many of each monster a fight has, as pairs, since names may hold dots Foundry would split. */
+export function groupCounts(groups = []) {
+    const counts = new Map();
+    for (const { name, count } of groups) counts.set(name, (counts.get(name) ?? 0) + (count || 1));
+    return [...counts];
+}
+
+/** The same from a page's text, for run sheets written before the numbers were kept. */
+export function countsFromText(markdown) {
+    return groupCounts([...(markdown ?? '').matchAll(/^- (?:(\d+) × )?\*\*(.+)\*\*$/gm)].map(([, count, name]) => ({ name, count: Number(count ?? 1) })));
+}
+
+/** A key for a fight's monsters. None for a fight without any, or all of those would look alike. */
+function countsKey(counts) {
+    return counts.length ? `groups:${JSON.stringify([...counts].sort())}` : null;
+}
+
+/** The groups with only as many as were added since `before`. */
+export function addedGroups(groups = [], before) {
+    const left = new Map(before);
+    const added = [];
+    for (const group of groups) {
+        const count = group.count || 1;
+        const known = Math.min(count, left.get(group.name) ?? 0);
+        left.set(group.name, (left.get(group.name) ?? 0) - known);
+        if (count > known) added.push({ ...group, count: count - known });
+    }
+    return added;
+}
+
+/** A short mark for a text, to tell later whether it is still the same. */
+export function textHash(text) {
+    let hash = 5381;
+    for (const char of (text ?? '').replace(/\r\n/g, '\n').trim()) hash = (Math.imul(hash, 33) ^ char.codePointAt(0)) >>> 0;
+    return hash.toString(36);
+}
+
+/** A file's size on the server, or null when it doesn't say. */
+async function fileSize(url) {
+    try {
+        const response = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+        return response.ok ? Number(response.headers.get('Content-Length')) || null : null;
+    } catch {
+        return null;
+    }
 }
 
 /** The kit's pictures that are not in its folder. Foundry makes the scene or actor anyway, blank. */
@@ -569,9 +1007,9 @@ function decodePath(path) {
 
 /** Whether anything in the world already points into this kit's folder. */
 function alreadyImported(base) {
-    const prefix = `${base}/`;
-    const inKit = src => typeof src === 'string' && encodePath(src).startsWith(prefix);
-    return game.folders.some(f => encodePath(f.getFlag(MODULE_ID, 'kit') ?? '') === base)
+    const prefix = `${home(base)}/`;
+    const inKit = src => typeof src === 'string' && home(src).startsWith(prefix);
+    return game.folders.some(f => home(f.getFlag(MODULE_ID, 'kit')) === home(base))
         || game.scenes.some(s => sceneImages(s).some(({ src }) => inKit(src)))
         || game.actors.some(a => inKit(a.img))
         || game.journal.some(j => j.pages.some(p => inKit(p.src)));
@@ -604,7 +1042,8 @@ function markdownPage(name, markdown) {
     return {
         name,
         type: 'text',
-        text: { format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.MARKDOWN, markdown, content: markdownToHTML(markdown) }
+        text: { format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.MARKDOWN, markdown, content: markdownToHTML(markdown) },
+        flags: { [MODULE_ID]: { hash: textHash(markdown) } }
     };
 }
 
@@ -665,9 +1104,10 @@ export function measuredGrid(map) {
 /**
  * Where each fight's tokens go: a row per fight along the top, one square in from the edge,
  * wrapping before the scene's right edge, with big tokens taking the room they need. `origin` is
- * where the picture's first whole square is on the canvas.
+ * where the picture's first whole square is on the canvas. Squares with a token on them (`taken`)
+ * are passed over.
  */
-export function layoutTokens(fights, { step, sceneWidth, origin = { x: 0, y: 0 }, sizeOf = () => ({ width: 1, height: 1 }) }) {
+export function layoutTokens(fights, { step, sceneWidth, origin = { x: 0, y: 0 }, sizeOf = () => ({ width: 1, height: 1 }), taken = [] }) {
     const spots = [];
     const left = origin.x + step;
     const right = Math.max(origin.x + sceneWidth - step, left + step);
@@ -678,10 +1118,16 @@ export function layoutTokens(fights, { step, sceneWidth, origin = { x: 0, y: 0 }
         for (const group of fight.groups ?? []) {
             const { width, height } = sizeOf(group.token);
             for (let i = 0; i < (group.count || 1); i++) {
-                if (x > left && x + width * step > right) {
-                    x = left;
-                    y += rowHeight;
-                    rowHeight = 0;
+                const covered = () => taken.some(t => x < t.x + t.width && t.x < x + width * step && y < t.y + t.height && t.y < y + height * step);
+                const full = () => x > left && x + width * step > right;
+                while (full() || covered()) {
+                    if (full()) {
+                        x = left;
+                        y += rowHeight || step;
+                        rowHeight = 0;
+                    } else {
+                        x += step;
+                    }
                 }
                 spots.push({ group, x, y });
                 x += width * step;
@@ -694,15 +1140,23 @@ export function layoutTokens(fights, { step, sceneWidth, origin = { x: 0, y: 0 }
 }
 
 /** Numbers tokens that are on a scene more than once, so the combat tracker can tell them apart. */
-export function numberer(fights) {
+export function numberer(fights, highest = () => 0) {
     const total = new Map();
     for (const { token, count } of fights.flatMap(fight => fight.groups ?? [])) total.set(token, (total.get(token) ?? 0) + (count || 1));
     const used = new Map();
     return (token, name) => {
-        if (total.get(token) < 2) return name;
-        used.set(token, (used.get(token) ?? 0) + 1);
+        if (!used.has(token)) used.set(token, highest(name));
+        if (total.get(token) < 2 && !used.get(token)) return name;
+        used.set(token, used.get(token) + 1);
         return `${name} (${used.get(token)})`;
     };
+}
+
+/** The last number in use for a name among the tokens already there. Those without one count too. */
+export function highestNumber(name, there) {
+    return Math.max(there.filter(other => other === name).length, ...there.map(other => {
+        return other.startsWith(`${name} (`) ? Number(other.slice(name.length).match(/^ \((\d+)\)$/)?.[1] ?? 0) : 0;
+    }));
 }
 
 /** One fight as markdown: where, who, and what the GM wrote. */
