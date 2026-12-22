@@ -7,7 +7,7 @@
       "name": "Zeralius"
     }
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -30,5 +30,5 @@
   ],
   "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
   "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/flipside/module.json",
-  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/flipside-v0.1.0/flipside.zip"
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/flipside-v0.2.0/flipside.zip"
 }

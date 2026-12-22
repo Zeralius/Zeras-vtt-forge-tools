@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.2.0
 
 - **The new image comes out the right size.** The flip used to spring back to the old image's
   scale, so a face with a different pixel size ended up too small or too big, and stretched
