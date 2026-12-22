@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.2.0
 
 - **A giant die can't break the ledger.** A roll like `1d200000` stopped the window from ever
   opening again. Dice above d1000 are ignored now, also ones already recorded.
