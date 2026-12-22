@@ -1,5 +1,6 @@
 /* The window */
-.conditions-at-a-glance .window-content { padding: 0.5rem 0.75rem; }
+.conditions-at-a-glance { max-height: 92vh; }
+.conditions-at-a-glance .window-content { padding: 0.5rem 0.75rem; overflow-y: auto; }
 .conditions-at-a-glance-body h3 { margin: 0.25rem 0 0.4rem; border-bottom: 1px solid var(--color-border, #7a7971); }
 .conditions-at-a-glance-body h4 { margin: 0.6rem 0 0.3rem; font-size: 0.9em; opacity: 0.8; }
 .conditions-at-a-glance-body .empty { opacity: 0.7; font-style: italic; }
@@ -41,7 +42,9 @@
 .conditions-at-a-glance-card .also { font-size: 0.9em; opacity: 0.8; margin: 0.3rem 0 0; }
 .conditions-at-a-glance-card .save { margin-top: 0.4rem; padding-top: 0.3rem; border-top: 1px solid var(--color-border-light-2, #c9c7b8); display: grid; gap: 0.25rem; }
 .conditions-at-a-glance-card .save-buttons { display: flex; gap: 3px; font-style: italic; }
+.conditions-at-a-glance-card .save-buttons .undo { flex: 0 0 auto; margin-left: auto; }
 .conditions-at-a-glance-card .save-buttons button { flex: 1; font-style: normal; line-height: 1.6; }
 
 /* Combat tracker */
 .conditions-at-a-glance-tracker { margin-left: 0.35em; font-size: 0.8em; opacity: 0.8; cursor: help; }
+.conditions-at-a-glance-tracker:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

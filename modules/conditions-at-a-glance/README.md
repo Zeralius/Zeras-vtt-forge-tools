@@ -17,16 +17,18 @@ Select a token and click the **list button** on its token HUD. The window shows:
   time left and any repeat save. The pencil puts your own words on an effect, the cross removes
   it, and exhaustion has − and + buttons.
 - **Add:** one click puts a condition or spell on the creature. Clicking a condition it already
-  has takes it off again, like the token HUD.
+  has takes it off again, like the token HUD. Spells work the same, so Bless never counts twice.
   - **Rounds:** how long it lasts. Left empty, a spell lasts its own duration and a condition
     until removed.
   - **Repeat save:** an ability, a DC and whether it's at the start or the end of the
-    creature's turns. Pick these before clicking the condition or spell. Slow needs only the
+    creature's turns. Pick these before clicking the condition or spell; they go onto that one
+    only. On something the creature already has, they change it. Slow needs only the
     DC: its Wisdom save at the end of each turn is filled in.
   - **Your own…:** any effect with your own name and words, e.g. "Web: Restrained until it
     breaks free (Str check DC 12)".
 
-Players can open it for creatures they own.
+Players can open it for creatures they own. It works with the keyboard alone, and you can give it a
+key under *Configure Controls*.
 
 ## In combat
 
@@ -36,12 +38,15 @@ Players can open it for creatures they own.
   in Foundry and decides, **Passed** ends the effect, **Failed** keeps it. Passed and Failed
   are for saves rolled with real dice. The GM and the creature's owners get the buttons, and
   the first answer counts: the card then shows the result for everyone. A player's answer is
-  written onto the card by the GM's client, so a GM has to be online.
+  written onto the card by the GM's client, so a GM has to be online. **Undo** lets the GM take
+  an answer back: an effect that had ended returns.
 - **Combat tracker.** A small list icon next to each creature with conditions; hover it to read
-  them.
+  them, click it to open the window.
+- **AC adjustments** made with HP & AC in Bar are listed as well, since they have no end of their own.
 
 Spells also carry their dnd5e bonuses (Bless adds 1d4 to attacks and saves, Shield of Faith +2
-AC), so rolls made in Foundry get them too. Effects that come from elsewhere (a spell item's own
+AC), so rolls made in Foundry get them too. The 2024 Guidance doesn't: it helps one skill only you
+know. Effects that come from elsewhere (a spell item's own
 effect, another module) are described as well: by name when it's one of the spells below,
 otherwise from the bonuses it changes.
 
