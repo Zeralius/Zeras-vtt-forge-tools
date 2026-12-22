@@ -3,6 +3,12 @@
 Whatever's under the heading for a version gets pulled into that version's GitHub release notes,
 so it's worth keeping this up to date.
 
+## Unreleased
+
+- An adjusted AC shows a small plus or minus on its shield, not only a golden border.
+- The hint for the temp HP shield no longer promises a "+12" the default setting doesn't show.
+- German texts corrected.
+
 ## 1.3.2
 
 - **Temp HP counted once.** dnd5e already adds temp HP to the bar's value, and the numbers added

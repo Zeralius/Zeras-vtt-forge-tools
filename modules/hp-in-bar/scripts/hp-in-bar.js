@@ -372,7 +372,7 @@ function drawAcBadge(token) {
     // Redrawn only when something on it changed; Foundry redraws bars far more often than that.
     // getStyle comes first: a scene with another grid size bumps styleVersion there.
     const textStyle = getStyle();
-    const key = `${ac.value}|${adjusted}|${size}|${styleVersion}`;
+    const key = `${ac.value}|${Math.sign(ac.adjustment)}|${size}|${styleVersion}`;
     if (badge._key !== key) {
         badge._key = key;
         badge._shape.clear();
@@ -380,6 +380,8 @@ function drawAcBadge(token) {
         badge._shape.beginFill(BADGE_FILL, 0.9);
         drawShield(badge._shape, w, h);
         badge._shape.endFill();
+
+        if (adjusted) drawSign(badge._shape, w / 2, -h / 2, size * 0.36, ac.adjustment > 0);
 
         setText(badge._text, String(ac.value), textStyle);
         badge._text.scale.set(0.8);
@@ -408,6 +410,21 @@ function drawShield(g, w, h) {
     g.quadraticCurveTo(x, bottom - h * 0.15, 0, bottom);
     g.quadraticCurveTo(-x, bottom - h * 0.15, -x, shoulder);
     g.closePath();
+}
+
+/** A small disc with a plus or minus, so an adjusted AC doesn't rest on the border colour alone. */
+function drawSign(g, x, y, r, plus) {
+    g.lineStyle(0);
+    g.beginFill(BADGE_BORDER_ADJUSTED);
+    g.drawCircle(x, y, r);
+    g.endFill();
+    const arm = r * 0.6;
+    g.lineStyle(Math.max(1, r * 0.35), BADGE_FILL, 1);
+    g.moveTo(x - arm, y);
+    g.lineTo(x + arm, y);
+    if (!plus) return;
+    g.moveTo(x, y - arm);
+    g.lineTo(x, y + arm);
 }
 
 /** The actor's derived AC, its active adjustment and any manual override, or null if it has none. */
