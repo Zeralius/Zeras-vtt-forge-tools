@@ -10,6 +10,7 @@ const flipside = await loadModule('flipside');
 const hp = await loadModule('hp-in-bar');
 const ledger = await loadModule('dice-ledger');
 const glance = await loadModule('conditions-at-a-glance');
+const purse = await loadModule('purse');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -309,7 +310,7 @@ test('conditions-at-a-glance: conditions read in roll terms, implied ones left o
     ];
     const out = glance.summarize(effects, { exhaustion: 2 });
     assert.deepEqual(out[0].lines, [{ i18n: 'CAG.Rule.paralyzed' }], 'incapacitated is part of the paralyzed line');
-    assert.deepEqual(out[1].lines, [{ i18n: 'CAG.Rule.exhaustion', data: { level: 2, penalty: 4, speed: 10 } }]);
+    assert.deepEqual(out[1].lines, [{ i18n: 'CAG.Rule.exhaustion', data: { level: 2, penalty: 4, speed: 10, meters: { number: 3 } } }]);
     assert.deepEqual(out[2].lines, [{ i18n: 'CAG.Rule.poisoned' }]);
     assert.deepEqual(out[3].lines, [], 'nothing known about burning, but it is still listed');
 
@@ -394,4 +395,159 @@ test('conditions-at-a-glance: every rule, spell and target has its text in every
         const strings = JSON.parse(fs.readFileSync(path.join(moduleDir(id), 'lang', `${lang}.json`), 'utf8'));
         assert.deepEqual([...keys].filter(k => !(k in strings)), [], `${lang}.json is missing keys`);
     }
+});
+
+const DND_COINS = { pp: { conversion: 0.1 }, gp: { conversion: 1 }, ep: { conversion: 2 }, sp: { conversion: 10 }, cp: { conversion: 100 } };
+const coins = purse.coinValues(DND_COINS);
+const words = purse.coinWords(coins);
+
+test('purse: coins are worth what dnd5e says', () => {
+    assert.deepEqual(coins, { pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 });
+    assert.deepEqual(purse.coinValues({ a: { conversion: 1 }, b: { conversion: 0 }, c: {} }), { a: 1 });
+});
+
+test('purse: amounts are read the way people type them', () => {
+    const read = text => purse.parseCoins(text, words);
+    assert.deepEqual(read('7 sp'), { sp: 7 });
+    assert.deepEqual(read('1gp5sp'), { gp: 1, sp: 5 });
+    assert.deepEqual(read('1 GP, 5 SP'), { gp: 1, sp: 5 });
+    assert.deepEqual(read('1 gp + 1 gp'), { gp: 2 });
+    assert.deepEqual(read('12'), { gp: 12 });
+    assert.deepEqual(read('2,5 GM'), { gp: 2.5 });
+    assert.deepEqual(read('2.5 gold'), { gp: 2.5 });
+    assert.deepEqual(read('.5gp'), { gp: 0.5 });
+    assert.deepEqual(read('3 Kupfer'), { cp: 3 });
+    assert.deepEqual(read('1,000 gp'), { gp: 1000 });
+    assert.deepEqual(read('1.000 gp'), { gp: 1000 });
+    assert.deepEqual(read('1.234,50 gp'), { gp: 1234.5 });
+    for (const junk of ['', 'gold', '-5 gp', '5 apples', '1 gp 5', '1/2 gp', '1.2.3 gp', '5 gp please']) {
+        assert.equal(read(junk), null, `"${junk}" should not be read`);
+    }
+    // Words from the sheet's translation win over ours.
+    assert.deepEqual(purse.parseCoins('4 dukaten', purse.coinWords(coins, { gp: ['Dukaten'] })), { gp: 4 });
+});
+
+test('purse: paying uses the named coins, then exact ones, then breaks the smallest that covers it', () => {
+    assert.deepEqual(purse.pay({ gp: 1 }, { sp: 7 }, coins), { after: { gp: 0, sp: 3 }, out: { gp: 1 }, back: { sp: 3 } });
+    assert.deepEqual(purse.pay({ pp: 1, gp: 20 }, { gp: 15 }, coins).after, { gp: 5 });
+    assert.deepEqual(purse.pay({ gp: 1, sp: 40 }, { gp: 3 }, coins).after, { gp: 0, sp: 20 });
+    assert.deepEqual(purse.pay({ pp: 1, gp: 1 }, { sp: 7 }, coins).after, { gp: 0, sp: 3 });
+    assert.deepEqual(purse.pay({ gp: 5 }, { gp: 2.5 }, coins).after, { gp: 2, sp: 5 });
+});
+
+test('purse: it never overdraws and says what is missing', () => {
+    assert.deepEqual(purse.pay({ gp: 1, sp: 2 }, { gp: 2 }, coins), { short: 80 });
+    assert.deepEqual(purse.pay({}, { cp: 1 }, coins), { short: 1 });
+    assert.equal(purse.pay({ gp: 1 }, { gp: 0 }, coins), null);
+    assert.equal(purse.pay({ gp: 1 }, { cp: 0.5 }, coins), null);
+});
+
+test('purse: whatever is paid, the purse loses exactly that and nothing goes below zero', () => {
+    let seed = 7;
+    const random = n => (seed = (seed * 48271) % 2147483647) % n;
+    for (let i = 0; i < 20000; i++) {
+        const before = { pp: random(3), gp: random(6), ep: random(3), sp: random(15), cp: random(30) };
+        const ask = { gp: random(8), sp: random(12), cp: random(12) };
+        const price = purse.worth(ask, coins);
+        const result = purse.pay(before, ask, coins);
+        const had = purse.worth(before, coins);
+        if (!price) { assert.equal(result, null); continue; }
+        if (price > had) { assert.deepEqual(result, { short: price - had }); continue; }
+        const after = { ...before, ...result.after };
+        assert.equal(purse.worth(after, coins), had - price);
+        for (const n of Object.values(after)) assert.ok(Number.isInteger(n) && n >= 0, JSON.stringify({ before, ask, after }));
+        assert.ok(!result.back.ep, 'no electrum as change');
+    }
+});
+
+test('purse: receiving keeps the coins as named and splits fractions', () => {
+    assert.deepEqual(purse.receive({ sp: 5 }, { sp: 12 }, coins), { after: { sp: 17 }, out: {}, back: { sp: 12 } });
+    assert.deepEqual(purse.receive({}, { gp: 2.55 }, coins).back, { gp: 2, sp: 5, cp: 5 });
+});
+
+// ── From the simulated playtest of 2026-12-22 ───────────────────────────────────────────────────
+
+test('dice-ledger: a giant die is neither recorded nor drawn', () => {
+    assert.deepEqual(ledger.diceOf([{ dice: [d(1000000000, 5), d(1000, 7)] }]).map(x => x.faces), [1000]);
+    const old = { u1: { 200000: { rolled: { 5: 1 }, dropped: {} }, 20: { rolled: { 5: 1 }, dropped: {} } } };
+    assert.deepEqual(ledger.dieSizes(old), [20], 'one recorded before the limit no longer breaks the window');
+});
+
+test('dice-ledger: the running session comes from its own setting, however often it is put in', () => {
+    const stored = () => ledger.normalizeLedger({ active: 'b', names: { u1: 'Old' }, sessions: [
+        { id: 'a', public: { u1: { 20: { rolled: { 1: 1 }, dropped: {} } } } }, { id: 'b' }] });
+    const live = { id: 'b', public: { u1: { 20: { rolled: { 20: 3 }, dropped: {} } } }, private: {}, blind: {}, names: { u1: 'New' } };
+    const once = ledger.withLive(stored(), live);
+    assert.equal(once.sessions[1].public.u1[20].rolled[20], 3);
+    assert.equal(once.sessions[0].public.u1[20].rolled[1], 1, 'other sessions stay as they are');
+    assert.equal(once.names.u1, 'New');
+    assert.deepEqual(ledger.withLive(structuredClone(once), live), once);
+    assert.deepEqual(ledger.withLive(stored(), {}), stored(), 'a world from before the split');
+    assert.deepEqual(ledger.withLive(stored(), { ...live, id: 'deleted' }), stored());
+    once.sessions[1].public.u1[20].rolled[20] = 99;
+    assert.equal(live.public.u1[20].rolled[20], 3, 'editing the ledger leaves the setting alone');
+});
+
+test('dice-ledger: kept dice are not held against a fair die', () => {
+    const entry = { rolled: { 3: 1, 15: 1 }, dropped: { 3: 1 } };
+    assert.equal(ledger.summarize(20, [entry]).fair, true);
+    assert.equal(ledger.summarize(20, [entry], { includeDropped: false }).fair, false);
+    assert.equal(ledger.summarize(20, [{ rolled: { 3: 1 }, dropped: {} }], { includeDropped: false }).fair, true);
+});
+
+test('dice-ledger: a session left running is noticed the next day', () => {
+    const now = Date.parse('2026-12-22T19:00:00Z');
+    assert.equal(ledger.isStale({ started: '2026-12-22T14:00:00Z' }, now), false);
+    assert.equal(ledger.isStale({ started: '2026-12-08T19:00:00Z' }, now), true);
+    assert.equal(ledger.isStale({}, now), false);
+});
+
+test('conditions-at-a-glance: what another entry says already is marked, not called unknown', () => {
+    const [down, prone] = glance.summarize([{ id: 'u', statuses: ['unconscious'] }, { id: 'p', statuses: ['prone'] }]);
+    assert.equal(down.covered, false);
+    assert.equal(prone.covered, true);
+    const [, twice] = glance.summarize([{ id: 1, statuses: ['restrained'] }, { id: 2, statuses: ['restrained'] }]);
+    assert.equal(twice.covered, true);
+    assert.equal(glance.summarize([{ id: 'b', statuses: ['burning'] }])[0].covered, false);
+});
+
+test('conditions-at-a-glance: dnd5e\'s Cursed status is not Bestow Curse', () => {
+    const [cursed] = glance.summarize([{ id: 'c', name: 'Cursed', statuses: ['cursed'] }]);
+    assert.deepEqual(cursed.lines, []);
+});
+
+test('conditions-at-a-glance: dnd5e 6 names its roll bonuses differently', () => {
+    const pairs = [['system.rolls.attack.mwak.bonus', 'system.bonuses.mwak.attack'], ['system.rolls.damage.rsak.bonus', 'system.bonuses.rsak.damage'],
+        ['system.rolls.ability.save.bonus', 'system.bonuses.abilities.save'], ['system.abilities.wis.save.roll.bonus', 'system.abilities.wis.bonuses.save'],
+        ['system.skills.ste.roll.bonus', 'system.skills.ste.bonuses.check'], ['system.attributes.init.roll.bonus', 'system.attributes.init.bonus']];
+    for (const [now, before] of pairs) {
+        assert.equal(glance.classicKey(now), before);
+        const line = key => glance.describeChanges([{ key, value: '1', type: 'add' }]);
+        assert.equal(line(now).length, 1, now);
+        assert.deepEqual(line(now), line(before));
+    }
+});
+
+test('conditions-at-a-glance: 2024 exhaustion counts speed in metres too, and level 6 is death', () => {
+    assert.equal(glance.conditionLine('exhaustion', { exhaustion: 5 }).data.speed, 25);
+    assert.equal(glance.conditionLine('exhaustion', { exhaustion: 5 }).data.meters.number, 7.5);
+    assert.deepEqual(glance.conditionLine('exhaustion', { exhaustion: 6 }), { i18n: 'CAG.Rule.exhaustionDead' });
+    assert.equal(glance.diceText('+1d4', 'W'), '+1W4');
+    assert.equal(glance.diceText('−2', 'W'), '−2');
+});
+
+test('conditions-at-a-glance: turn order survives creatures leaving the fight', () => {
+    const at = (round, turn, combatantId) => ({ round, turn, combatantId });
+    assert.equal(glance.movedForward(at(1, 2, 'goblin'), at(1, 2, 'wizard')), true, 'the one whose turn it was is gone');
+    assert.equal(glance.movedForward(at(1, 2, 'wizard'), at(1, 2, 'wizard')), false);
+    const keys = [glance.cardKey(1, 'a', 'end'), glance.cardKey(2, 'a', 'start'), glance.cardKey(3, 'b', 'start')];
+    assert.deepEqual(glance.recentCards(keys, 3), ['2.a.start', '3.b.start']);
+});
+
+test('purse: half a coin is not five hundred, and odd words are not coins', () => {
+    assert.equal(purse.parseNumber('0.500'), 0.5);
+    assert.equal(purse.parseNumber('0,250'), 0.25);
+    assert.equal(purse.parseNumber('1.500'), 1500);
+    assert.equal(purse.parseCoins('1 gp 5 constructor', words), null);
+    assert.equal(purse.parseCoins('5 tostring', words), null);
 });
