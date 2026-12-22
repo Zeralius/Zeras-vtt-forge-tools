@@ -10,12 +10,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-    BUNDLE_ID, listModuleIds, moduleDir, manifestPath, readManifest, writeManifest,
+    BUNDLE_ID, NOT_IN_BUNDLE, listModuleIds, moduleDir, manifestPath, readManifest, writeManifest,
     manifestUrl, downloadUrl, projectUrl
 } from './lib/modules.mjs';
 
 const check = process.argv.includes('--check');
-const members = listModuleIds({ includeBundle: false });
+const members = listModuleIds({ includeBundle: false }).filter(id => !NOT_IN_BUNDLE.includes(id));
 
 // Keep whatever version the bundle is already on; it gets bumped by the release script like
 // anything else. Only the dependency list is generated.
@@ -25,7 +25,7 @@ if (fs.existsSync(manifestPath(BUNDLE_ID))) version = readManifest(BUNDLE_ID).ve
 const bundle = {
     id: BUNDLE_ID,
     title: "Zera's VTT Forge Tools",
-    description: `Installs every module in Zera's VTT Forge Tools at once: ${members.join(', ')}. `
+    description: `Installs the modules in Zera's VTT Forge Tools at once: ${members.join(', ')}. `
         + 'This module has no functionality of its own — it exists so you only have to paste one '
         + 'manifest URL. You can safely disable it afterwards; the modules it pulled in stay installed.',
     authors: [{ name: 'Zeralius' }],
@@ -65,7 +65,7 @@ fs.mkdirSync(moduleDir(BUNDLE_ID), { recursive: true });
 writeManifest(BUNDLE_ID, bundle);
 fs.writeFileSync(path.join(moduleDir(BUNDLE_ID), 'README.md'), `# Zera's VTT Forge Tools (bundle)
 
-Install this and Foundry will offer to install every module in the collection along with it:
+Install this and Foundry will offer to install these modules along with it:
 
 ${members.map(id => `- \`${id}\``).join('\n')}
 

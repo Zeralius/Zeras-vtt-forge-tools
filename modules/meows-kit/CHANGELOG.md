@@ -4,10 +4,27 @@ Whatever sits under a version heading here gets pulled into that version's GitHu
 
 ## Unreleased
 
-- **Kits live in the world now**, in `worlds/<world>/meows-kits/`. They used to go in
-  `modules/meows-kit/kits/`, which Foundry deletes on every module update, taking the scene
-  backgrounds, handouts and tokens with it. A world that still uses pictures from there offers to
-  copy them out and repoint everything on the next start.
+**Before you update:** kits imported with 0.1.0 or 0.2.0 may be in `modules/meows-kit/kits/`, and
+Foundry deletes that folder during the update. Copy them out first, or check that Meows still has them
+under its exports.
+
+- **Maps show on Foundry 14.** Every imported scene came out empty there: Foundry 14 keeps the picture
+  on a scene level and ignored where the module put it.
+- **Import straight from your computer.** *Import a kit* uploads the folder Meows wrote, in one step.
+- **A progress bar** for uploads and imports. An upload tries again when the connection drops, a second
+  click doesn't start a second import, and an import cut off halfway can be deleted and started over.
+- **Players see the map.** Imported scenes have global light on. Kits have no walls or lights, so players
+  without darkvision saw black.
+- **Tokens that appear more than once on a scene are numbered**, so the combat tracker tells them apart.
+- **The grid sits on the map's lines.** Maps whose grid doesn't start at the edge, framed ones
+  included, were moved the wrong way, and maps fitted by Meows drifted by up to half a pixel per
+  square.
+- **Kits live in the world now**, in `worlds/<world>/meows-kits/`, where no module update touches them.
+  A world whose pictures were in the module folder is offered a repair on the next start.
+- **Pictures with `#` or `%` in their name** no longer stay blank.
+- Scenes and journal entries keep the kit's order instead of sorting by name.
+- Pictures missing from the kit folder, and anything that could not be made, are listed after the import, and a damaged `kit.json` says so
+  instead of claiming there is none.
 - **Notes and run sheets render.** Text pages were given markdown where Foundry wants HTML, so
   they showed as raw markdown. They now carry both, and stay editable in the markdown editor.
 - **Placed tokens stay on the map.** A row per fight, wrapping before the scene's right edge, and

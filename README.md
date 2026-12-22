@@ -11,12 +11,12 @@ with a specific system say so.
 
 | Module | Id | System | Version |
 | --- | --- | --- | --- |
-| [HP & AC in Bar](modules/hp-in-bar) | `hp-in-bar` | D&D 5e | 1.3.2 |
-| [Flipside](modules/flipside) | `flipside` | Any | 0.1.0 |
-| [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.2.0 |
-| [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.1.0 |
-| [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | 0.1.0 |
-| [Purse](modules/purse) | `purse` | D&D 5e | not released yet |
+| [HP & AC in Bar](modules/hp-in-bar) | `hp-in-bar` | D&D 5e | 1.3.3 |
+| [Flipside](modules/flipside) | `flipside` | Any | 0.2.0 |
+| [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.3.0 |
+| [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.2.0 |
+| [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | 0.2.0 |
+| [Purse](modules/purse) | `purse` | D&D 5e | 0.1.0 |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
@@ -58,8 +58,9 @@ Paste this into Foundry's *Install Module* dialog:
 https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/zeras-forge-tools/module.json
 ```
 
-That's a bundle module. It contains no code, it just lists every other module as a dependency,
-and Foundry asks whether you want to install those too. Say yes and you get the lot.
+That's a bundle module. It contains no code, it just lists the other modules as dependencies,
+and Foundry asks whether you want to install those too. Say yes and you get the lot, except Meows
+Kit: that one only makes sense together with Meows, so install it on its own from the table below.
 
 Worth knowing: Foundry installs a *manifest*, never a repository, so there's no way to point it
 at this repo and have it figure the rest out. The bundle is the closest thing, and it's how most
@@ -117,7 +118,8 @@ npm run new-module -- concentration-halo "Concentration Halo" "Marks concentrati
 ```
 
 You get `modules/<id>/` with a manifest, a stub script and a README, URLs already filled in, and
-the bundle updated to include it. Write the thing, add a row to the tables above, commit.
+the bundle updated to include it (unless its id is in `NOT_IN_BUNDLE` in `scripts/lib/modules.mjs`).
+Write the thing, add a row to the tables above, commit.
 
 ### Releasing
 

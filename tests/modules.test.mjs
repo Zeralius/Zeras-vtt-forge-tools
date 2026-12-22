@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadModule } from './foundry-stub.mjs';
-import { listModuleIds, moduleDir, readManifest } from '../scripts/lib/modules.mjs';
+import { BUNDLE_ID, NOT_IN_BUNDLE, listModuleIds, moduleDir, readManifest } from '../scripts/lib/modules.mjs';
 
 const meows = await loadModule('meows-kit');
 const flipside = await loadModule('flipside');
@@ -14,7 +14,7 @@ const purse = await loadModule('purse');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
-    assert.deepEqual(fit, { gridless: false, gridSize: 100, width: 2000, height: 1500, offsetX: -7, offsetY: -3, scale: 1 });
+    assert.deepEqual(fit, { gridless: false, gridSize: 100, width: 2000, height: 1500, offsetX: 7, offsetY: 3, scale: 1 });
 });
 
 test('meows-kit: a small grid scales the scene up instead of only bumping the grid', () => {
@@ -22,8 +22,8 @@ test('meows-kit: a small grid scales the scene up instead of only bumping the gr
     assert.equal(fit.gridSize, 50);
     assert.equal(fit.width, 2000);
     assert.equal(fit.height, 1600);
-    assert.equal(fit.offsetX, -8);
-    assert.equal(fit.offsetY, -4);
+    assert.equal(fit.offsetX, 8);
+    assert.equal(fit.offsetY, 4);
 });
 
 test('meows-kit: a fractional grid scales to the nearest whole pixel', () => {
@@ -89,6 +89,67 @@ test('meows-kit: only paths in the old kits folder move, and keep their place un
     assert.equal(meows.relocatedPath('modules/meows-kit/kitsch/x.png', root), null);
     assert.equal(meows.relocatedPath('worlds/campaign/x.png', root), null);
     assert.equal(meows.relocatedPath(undefined, root), null);
+});
+
+test('meows-kit: a frame wider than a square shifts by less than one', () => {
+    const fit = meows.fitGrid({ width: 2300, height: 1700, gridSize: 100, gridOffsetX: 150, gridOffsetY: 100 });
+    assert.deepEqual([fit.offsetX, fit.offsetY], [50, 0]);
+});
+
+test('meows-kit: a grid Meows rounded gets its fraction back from the size in squares', () => {
+    const map = { width: 4096, height: 2560, gridSize: 102, columns: 40, rows: 25 };
+    assert.equal(meows.measuredGrid(map), 102.4);
+    const fit = meows.fitGrid(map);
+    assert.deepEqual([fit.width, fit.height, fit.gridSize], [4080, 2550, 102]);
+    // Exact already, with the frame's padding taken off.
+    assert.equal(meows.measuredGrid({ width: 1064, height: 764, padding: 32, gridOffsetX: 32, gridOffsetY: 32, gridSize: 100, columns: 10, rows: 7 }), 100);
+    // A map that ends mid-square says nothing about its grid.
+    assert.equal(meows.measuredGrid({ width: 2130, height: 1400, gridSize: 70, columns: 30, rows: 20 }), 70);
+    assert.equal(meows.measuredGrid({ width: 900, height: 900, gridSize: 70.35, columns: 13, rows: 13 }), 70.35);
+});
+
+test('meows-kit: paths are encoded once, however they come in', () => {
+    assert.equal(meows.encodePath('worlds/a b/7 Raum #2 50%.png'), 'worlds/a%20b/7%20Raum%20%232%2050%25.png');
+    assert.equal(meows.encodePath('worlds/a%20b/K%C3%A4fer.png'), 'worlds/a%20b/K%C3%A4fer.png');
+});
+
+test('meows-kit: a dropped upload is tried again, and one that never arrives throws', async () => {
+    let calls = 0;
+    const flaky = { upload: async () => (++calls < 3 ? {} : { path: 'worlds/w/a.png' }) };
+    assert.equal(await meows.uploadFile(flaky, 'data', 'worlds/w', { name: 'a.png' }, 0), 'worlds/w/a.png');
+    await assert.rejects(meows.uploadFile({ upload: async () => ({}) }, 'data', 'd', { name: 'a.png' }, 0), /a\.png/);
+});
+
+test('meows-kit: tokens on a scene more than once are numbered across its fights', () => {
+    const nameOf = meows.numberer([{ groups: [{ token: 'g', count: 2 }, { token: 'b' }] }, { groups: [{ token: 'g' }] }, {}]);
+    assert.deepEqual([nameOf('g', 'Goblin'), nameOf('b', 'Boss'), nameOf('g', 'Goblin'), nameOf('g', 'Goblin')], ['Goblin (1)', 'Boss', 'Goblin (2)', 'Goblin (3)']);
+});
+
+test('meows-kit: old paths name the kits they came from', () => {
+    const old = 'modules/meows-kit/kits/';
+    assert.deepEqual(meows.kitNames([`${old}Der%20Keller/maps/a.png`, `${old}Der Keller/b.png`, `${old}Zwei/c.png`]), ['Der Keller', 'Zwei']);
+});
+
+test('meows-kit: a whole address keeps its host', () => {
+    assert.equal(meows.encodePath('https://assets.example.com/a b/#1.png'), 'https://assets.example.com/a%20b/%231.png');
+});
+
+test('meows-kit: only a folder with a kit.json is uploaded, and only the kit in it', () => {
+    const files = ['K/kit.json', 'K/maps/a.png', 'K/notes/b.md', 'K/secret.txt', 'K/originals/a.png'].map(webkitRelativePath => ({ webkitRelativePath }));
+    assert.deepEqual(meows.kitFiles(files).map(({ path }) => path), ['kit.json', 'maps/a.png', 'notes/b.md']);
+    assert.equal(meows.kitFiles([{ webkitRelativePath: 'Pictures/a.png' }]), null);
+    assert.equal(meows.kitFiles([{ webkitRelativePath: 'Exports/K/kit.json' }]), null);
+});
+
+test('meows-kit: the picture goes on a level from Foundry 14 on', () => {
+    assert.deepEqual(meows.backgroundData('m.png', 13, 7, false), { background: { src: 'm.png', offsetX: 13, offsetY: 7 } });
+    assert.deepEqual(meows.sceneImages({ background: { src: 'm.png' } }), [{ level: null, src: 'm.png' }]);
+    assert.deepEqual(meows.sceneImages({ levels: [{ id: 'l', background: { src: 'm.png' } }] }), [{ level: 'l', src: 'm.png' }]);
+});
+
+test('meows-kit: tokens start inside the picture, not in the margin', () => {
+    const spots = meows.layoutTokens([{ groups: [{ token: 'a', count: 1 }] }], { step: 100, sceneWidth: 1000, origin: { x: 100, y: 200 } });
+    assert.deepEqual(spots.map(({ x, y }) => [x, y]), [[200, 300]]);
 });
 
 test('flipside: faces parse one per line, ignoring blanks', () => {
@@ -550,4 +611,11 @@ test('purse: half a coin is not five hundred, and odd words are not coins', () =
     assert.equal(purse.parseNumber('1.500'), 1500);
     assert.equal(purse.parseCoins('1 gp 5 constructor', words), null);
     assert.equal(purse.parseCoins('5 tostring', words), null);
+});
+
+test('the bundle lists every module except the ones left out on purpose', () => {
+    const listed = readManifest(BUNDLE_ID).relationships.requires.map(({ id }) => id);
+    const known = listModuleIds({ includeBundle: false });
+    assert.deepEqual(NOT_IN_BUNDLE.filter(id => !known.includes(id)), []);
+    assert.deepEqual([...listed, ...NOT_IN_BUNDLE].sort(), known);
 });

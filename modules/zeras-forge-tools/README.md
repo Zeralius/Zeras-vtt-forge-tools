@@ -1,12 +1,11 @@
 # Zera's VTT Forge Tools (bundle)
 
-Install this and Foundry will offer to install every module in the collection along with it:
+Install this and Foundry will offer to install these modules along with it:
 
 - `conditions-at-a-glance`
 - `dice-ledger`
 - `flipside`
 - `hp-in-bar`
-- `meows-kit`
 - `purse`
 
 It has no code of its own. Once the others are installed you can disable or uninstall this one

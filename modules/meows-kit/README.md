@@ -5,6 +5,8 @@ gridded or gridless, handouts and notes as journal entries, tokens as actors, th
 journal entry per scene with its tokens placed, all in folders named after the kit. Five maps in
 the kit, five scenes in the folder, in order.
 
+Not part of the Zera's VTT Forge Tools bundle; install it with its own manifest URL.
+
 Requires Foundry VTT v13 or newer. Any system: an actor is only made when the system has an actor
 type to make.
 
@@ -15,11 +17,11 @@ a ring, the grid measured against the map's own lines or deliberately switched o
 Foundry* leaves a folder with the pictures and a `kit.json` holding the numbers. This module does
 the part that needs Foundry.
 
-1. Upload that folder through Foundry's file picker, anywhere under your Data folder.
-   The picker starts in `worlds/<your world>/meows-kits/`, which travels with the world.
-   Don't put kits inside `modules/`: Foundry replaces a module's folder when it updates it.
-2. Press **Import a kit** at the top of the Scenes sidebar, or in the module's settings, and
-   pick the folder.
+1. Press **Import a kit** at the top of the Scenes sidebar, or in the module's settings.
+2. Choose **On this computer** and pick the folder Meows wrote. It is uploaded to
+   `worlds/<your world>/meows-kits/`, which travels with the world. If the folder is on the
+   server already, choose **Already on the server** instead. Don't keep kits inside `modules/`:
+   Foundry deletes a module's folder when it updates it.
 3. A Folder named after the kit appears in Scenes, one Scene per map with the background, the
    size and the grid the kit says (or no grid, when the kit says so, which is a choice and not a
    missing number), a Folder in Journal with one entry per handout and per note, and, unless
@@ -31,18 +33,24 @@ the part that needs Foundry.
    on no map go in an entry named after the kit. Placing can be turned off in the settings.
 
 There is no way to write into a running Foundry from outside, and writing its database while it
-runs corrupts the world. That is why the interface is a folder: it can be uploaded through the
-picker, dropped on the server by hand, or written there by Meows once it can reach the server.
+runs corrupts the world. That is why the interface is a folder: it can be uploaded from the import
+window, dropped on the server by hand, or written there by Meows once it can reach the server.
 
 Importing a kit that is already in the world asks first, rather than quietly making a second
 set of everything.
 
 ## Kits from 0.1.0 and 0.2.0
 
-Those versions kept kits in `modules/meows-kit/kits/`, which the next module update would
-delete. On start, if the world still uses pictures from there, the GM is asked to move them,
-and asked again on each start until they are moved: they are copied to `worlds/<your world>/meows-kits/` and the scenes, tokens, actors and
-journal pages are pointed at the copies. The originals are left where they are.
+Those versions kept kits in `modules/meows-kit/kits/`, and Foundry deletes that folder when it
+updates the module. If you still have the old version, copy the kits out of there before you update,
+or make sure Meows still has them under its exports.
+
+If the pictures are gone after the update, the GM is asked on start whether to repair the world. Say
+yes, then import the same kit folder again from your computer, and answer no when asked whether to
+import it a second time. The scenes, tokens, actors and handouts find their pictures again.
+
+If the old folder is still there, the pictures are copied to `worlds/<your world>/meows-kits/`
+instead and everything is pointed at the copies.
 
 ## Also from a macro
 
