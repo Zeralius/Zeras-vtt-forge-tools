@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.4.0
 
 - **Update a kit you already imported.** Change it in Meows, import the folder again and choose
   *Update*: new maps, notes, monsters and fights come in, changed ones are changed in place, and walls,
