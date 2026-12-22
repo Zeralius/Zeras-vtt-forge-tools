@@ -1,7 +1,7 @@
 {
   "id": "zeras-forge-tools",
   "title": "Zera's VTT Forge Tools",
-  "description": "Installs every module in Zera's VTT Forge Tools at once: conditions-at-a-glance, dice-ledger, flipside, hp-in-bar, meows-kit. This module has no functionality of its own — it exists so you only have to paste one manifest URL. You can safely disable it afterwards; the modules it pulled in stay installed.",
+  "description": "Installs every module in Zera's VTT Forge Tools at once: conditions-at-a-glance, dice-ledger, flipside, hp-in-bar, meows-kit, purse. This module has no functionality of its own — it exists so you only have to paste one manifest URL. You can safely disable it afterwards; the modules it pulled in stay installed.",
   "authors": [
     {
       "name": "Zeralius"
@@ -52,6 +52,14 @@
         "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/meows-kit/module.json",
         "compatibility": {
           "minimum": "0.2.0"
+        }
+      },
+      {
+        "id": "purse",
+        "type": "module",
+        "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/purse/module.json",
+        "compatibility": {
+          "minimum": "0.1.0"
         }
       }
     ]

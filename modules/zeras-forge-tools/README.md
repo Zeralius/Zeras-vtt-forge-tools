@@ -7,6 +7,7 @@ Install this and Foundry will offer to install every module in the collection al
 - `flipside`
 - `hp-in-bar`
 - `meows-kit`
+- `purse`
 
 It has no code of its own. Once the others are installed you can disable or uninstall this one
 and they'll keep working.

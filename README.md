@@ -16,6 +16,7 @@ with a specific system say so.
 | [Meows Kit](modules/meows-kit) | `meows-kit` | Any | 0.2.0 |
 | [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.1.0 |
 | [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | 0.1.0 |
+| [Purse](modules/purse) | `purse` | D&D 5e | not released yet |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
@@ -41,6 +42,9 @@ skew it.
 creature from its token HUD and says in plain words what they do to its rolls, for tables rolling
 physical dice. In combat it lists them at the start of each creature's turn and asks for repeat
 saves ("Wis DC 15 at the end of its turns") with Passed and Failed buttons.
+
+**Purse** pays and receives coins the way you say them: type "7 sp" and a purse with one gold piece
+hands it over and gets 3 sp back. It never spends more than there is.
 
 ---
 
@@ -78,6 +82,7 @@ Each module has its own manifest URL:
 | Meows Kit | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/meows-kit/module.json` |
 | Dice Ledger | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/dice-ledger/module.json` |
 | Conditions at a Glance | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/conditions-at-a-glance/module.json` |
+| Purse | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/purse/module.json` |
 
 Or grab a zip from the [releases page](https://github.com/Zeralius/Zeras-vtt-forge-tools/releases)
 and drop the extracted folder into `Data/modules/`.
