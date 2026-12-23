@@ -12,6 +12,7 @@ const ledger = await loadModule('dice-ledger');
 const glance = await loadModule('conditions-at-a-glance');
 const purse = await loadModule('purse');
 const byType = await loadModule('damage-by-type');
+const seeAs = await loadModule('see-as-player');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -711,6 +712,34 @@ test('damage-by-type: a hit is matched to its own numbers, and old ones are drop
     assert.equal(byType.takeMatching(list, e => e.total === -1, 10000), null);
     assert.equal(list.length, 1);
     assert.equal(byType.takeMatching(list, () => true, 99999), null);
+});
+
+// ── See as Player ───────────────────────────────────────────────────────────────────────────────
+
+test('see-as-player: GMs are left out, and whoever is online comes first', () => {
+    const users = [{ id: 'gm', name: 'GM', isGM: true, active: true }, { id: 'c', name: 'Cleo', active: false },
+        { id: 'b', name: 'Ben', active: true }, { id: 'a', name: 'Ada', active: false }];
+    assert.deepEqual(seeAs.viewableUsers(users).map(u => u.id), ['b', 'a', 'c']);
+    assert.equal(seeAs.firstUser(users, 'c').id, 'c', 'the one looked at last');
+    assert.equal(seeAs.firstUser(users, 'gone').id, 'b');
+    assert.equal(seeAs.firstUser(users, 'gm').id, 'b', 'never a GM');
+    assert.equal(seeAs.firstUser([users[0]], null), null);
+});
+
+test('see-as-player: a token lends its eyes only if the player may look through it', () => {
+    const token = { hasSight: true, hidden: false, onLevel: true, observed: true, controlled: false };
+    assert.equal(seeAs.lendsSight(token, false), true);
+    assert.equal(seeAs.lendsSight({ ...token, hidden: true }, false), false);
+    assert.equal(seeAs.lendsSight({ ...token, observed: false, controlled: true }, false), false, 'a GM selecting a monster does not lend its eyes');
+    assert.equal(seeAs.lendsSight({ ...token, onLevel: false }, false), false);
+    assert.equal(seeAs.lendsSight(token, true), false, 'another of their tokens is selected');
+    assert.equal(seeAs.lendsSight({ ...token, controlled: true }, true), true);
+});
+
+test('see-as-player: without fog modes, as on Foundry 13, no map counts as shared', () => {
+    assert.equal(seeAs.isSharedFog(undefined, undefined), false);
+    assert.equal(seeAs.isSharedFog(2, { SHARED: 2 }), true);
+    assert.equal(seeAs.isSharedFog(1, { SHARED: 2 }), false);
 });
 
 test('the bundle lists every module except the ones left out on purpose', () => {

@@ -1,0 +1,7 @@
+#see-as-player-banner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: calc(var(--z-index-app, 100) - 1); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; max-width: 460px; padding: 6px 10px; border: 2px solid var(--sap-color); border-radius: 6px; background: rgb(18 16 16 / 92%); color: #f0ede8; font-size: 14px; }
+#see-as-player-banner::before { content: ""; position: fixed; left: 50%; top: -8px; translate: -50% 0; width: 100vw; height: 100vh; box-shadow: inset 0 0 0 4px var(--sap-color); pointer-events: none; }
+#see-as-player-banner label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#see-as-player-banner select { width: auto; max-width: 240px; height: 28px; background: #2b2727; color: #f0ede8; }
+#see-as-player-banner button { width: auto; height: 28px; padding: 0 10px; background: #2b2727; color: #f0ede8; white-space: nowrap; }
+#see-as-player-banner button:hover, #see-as-player-banner button:focus-visible { background: #453f3f; }
+#see-as-player-banner p { flex-basis: 100%; margin: 0; text-align: center; font-size: 12px; }

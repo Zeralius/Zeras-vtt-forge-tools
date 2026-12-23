@@ -1,0 +1,10 @@
+{
+  "SAP.Tool": "See as a player",
+  "SAP.KeyHint": "Shows the map as a player sees it, and back again.",
+  "SAP.Seeing": "Seeing as",
+  "SAP.Offline": "offline",
+  "SAP.Stop": "Back to GM",
+  "SAP.NoEyes": "This player has no token that can see on this scene.",
+  "SAP.NoPlayers": "This world has no players to look as yet.",
+  "SAP.Failed": "Could not switch the view. You see the map as GM again."
+}

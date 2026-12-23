@@ -1,0 +1,10 @@
+{
+  "SAP.Tool": "Als Spieler sehen",
+  "SAP.KeyHint": "Zeigt die Karte so, wie ein Spieler sie sieht, und wieder zurück.",
+  "SAP.Seeing": "Sicht von",
+  "SAP.Offline": "offline",
+  "SAP.Stop": "Zurück zur SL",
+  "SAP.NoEyes": "Diese Person hat auf dieser Szene kein Token, das sehen kann.",
+  "SAP.NoPlayers": "In dieser Welt gibt es noch keine Spieler.",
+  "SAP.Failed": "Die Ansicht ließ sich nicht wechseln. Du siehst die Karte wieder als SL."
+}
