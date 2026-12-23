@@ -19,6 +19,7 @@ with a specific system say so.
 | [Purse](modules/purse) | `purse` | D&D 5e | 0.1.0 |
 | [Damage by Type](modules/damage-by-type) | `damage-by-type` | D&D 5e | 0.1.0 |
 | [See as Player](modules/see-as-player) | `see-as-player` | Any | 0.1.0 |
+| [Macro Folder Wheel](modules/macro-folder-wheel) | `macro-folder-wheel` | Any | 0.1.0 |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
@@ -53,6 +54,9 @@ hands it over and gets 3 sp back. It never spends more than there is.
 
 **See as Player** shows the GM the map as one player sees it: their vision, their explored map, no hidden tokens and
 no secret doors. The player doesn't have to be online.
+
+**Macro Folder Wheel** opens your macro folders as a wheel around the mouse: press G, pick a macro. No hotbar pages, and
+folders inside folders work too.
 
 ---
 
@@ -94,6 +98,7 @@ Each module has its own manifest URL:
 | Purse | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/purse/module.json` |
 | Damage by Type | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/damage-by-type/module.json` |
 | See as Player | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/see-as-player/module.json` |
+| Macro Folder Wheel | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/macro-folder-wheel/module.json` |
 
 Or grab a zip from the [releases page](https://github.com/Zeralius/Zeras-vtt-forge-tools/releases)
 and drop the extracted folder into `Data/modules/`.

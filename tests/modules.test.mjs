@@ -13,6 +13,7 @@ const glance = await loadModule('conditions-at-a-glance');
 const purse = await loadModule('purse');
 const byType = await loadModule('damage-by-type');
 const seeAs = await loadModule('see-as-player');
+const wheel = await loadModule('macro-folder-wheel');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -740,6 +741,72 @@ test('see-as-player: without fog modes, as on Foundry 13, no map counts as share
     assert.equal(seeAs.isSharedFog(undefined, undefined), false);
     assert.equal(seeAs.isSharedFog(2, { SHARED: 2 }), true);
     assert.equal(seeAs.isSharedFog(1, { SHARED: 2 }), false);
+});
+
+// ── Macro Folder Wheel ──────────────────────────────────────────────────────────────────────────
+
+const wheelFolders = [
+    { id: 'fight', name: 'Fight', folder: null, sorting: 'm', sort: 1 },
+    { id: 'bosses', name: 'Bosses', folder: 'fight', sorting: 'a', sort: 5 },
+    { id: 'empty', name: 'Empty', folder: null, sorting: 'a', sort: 2 },
+    { id: 'nested', name: 'Only empty ones', folder: 'empty', sorting: 'a', sort: 3 }
+];
+const wheelMacros = [
+    { id: 'z', name: 'Zap', folder: 'fight', sort: 1 }, { id: 'a', name: 'Axe', folder: 'fight', sort: 2 },
+    { id: 'd', name: 'Dragon', folder: 'bosses', sort: 1 }, { id: 'loose', name: 'Loose', folder: null, sort: 1 },
+    { id: 'lost', name: 'Lost', folder: 'a folder this user cannot see', sort: 1 }
+];
+const wheelIds = (id, folders = wheelFolders) => wheel.entriesOf(id, folders, wheelMacros).map(e => e.id);
+
+test('macro-folder-wheel: a wheel is its folder, folders first, without empty ones', () => {
+    assert.deepEqual(wheelIds(null), ['fight', 'loose', 'lost']);
+    assert.deepEqual(wheelIds('fight'), ['bosses', 'z', 'a'], 'sorted by hand');
+    assert.deepEqual(wheelIds('fight', wheelFolders.map(f => ({ ...f, sorting: 'a' }))), ['bosses', 'a', 'z'], 'sorted by name');
+    assert.deepEqual(wheelIds('empty'), []);
+});
+
+test('macro-folder-wheel: folders that contain each other do not hang it', () => {
+    const loop = [{ id: 'x', name: 'X', folder: 'y' }, { id: 'y', name: 'Y', folder: 'x' }];
+    assert.deepEqual(wheel.entriesOf(null, loop, []), []);
+});
+
+test('macro-folder-wheel: every macro is on exactly one page', () => {
+    const list = Array.from({ length: 30 }, (_, i) => ({ type: 'macro', id: i }));
+    assert.equal(wheel.page(list.slice(0, 12), 0).length, 12);
+    assert.ok(wheel.page(list.slice(0, 12), 0).every(e => e.type === 'macro'));
+    const seen = [];
+    let at = 0;
+    for (let i = 0; i < 3; i++) {
+        const shown = wheel.page(list, at);
+        assert.ok(shown.length <= wheel.MOST);
+        seen.push(...shown.filter(e => e.type === 'macro').map(e => e.id));
+        at = shown.at(-1).page;
+    }
+    assert.equal(at, 0, 'round to the first again');
+    assert.deepEqual(seen, list.map(e => e.id));
+});
+
+test('macro-folder-wheel: the mouse points at the slot it is over', () => {
+    for (const count of [1, 2, 5, 12]) {
+        const r = wheel.radius(count);
+        for (let i = 0; i < count; i++) {
+            const { x, y } = wheel.slotPosition(i, count, r);
+            assert.equal(wheel.slotAt(x, y, count, r), i, `slot ${i} of ${count}`);
+        }
+    }
+    assert.equal(wheel.slotAt(3, 3, 5, 92), -1, 'the middle');
+    assert.equal(wheel.slotAt(400, 0, 5, 92), -1, 'far outside');
+    assert.equal(wheel.slotAt(0, -90, 0, 92), -1);
+});
+
+test('macro-folder-wheel: slots never overlap, and the wheel stays in the window', () => {
+    const r = wheel.radius(12);
+    const [a, b] = [wheel.slotPosition(0, 12, r), wheel.slotPosition(1, 12, r)];
+    // Square slots: apart sideways or up and down, whichever is more.
+    assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= 56);
+    assert.deepEqual(wheel.fitCenter(0, 5000, 92, 1280, 800), { x: 136, y: 664 });
+    assert.deepEqual(wheel.fitCenter(500, 400, 92, 1280, 800), { x: 500, y: 400 });
+    assert.deepEqual(wheel.fitCenter(10, 10, 92, 200, 800), { x: 100, y: 136 }, 'a window too narrow');
 });
 
 test('the bundle lists every module except the ones left out on purpose', () => {

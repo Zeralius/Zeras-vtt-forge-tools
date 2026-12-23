@@ -1,0 +1,13 @@
+{
+  "MFW.Key": "Makro-Rad öffnen",
+  "MFW.KeyHint": "Öffnet deine Makro-Ordner als Rad um die Maus. Klicke ein Makro an, oder halte die Taste gedrückt und lass sie über einem los.",
+  "MFW.Macros": "Makros",
+  "MFW.More": "Mehr ({page} von {pages})",
+  "MFW.Empty": "Hier ist nichts",
+  "MFW.Back": "Zurück",
+  "MFW.Close": "Schließen",
+  "MFW.Gone": "Diesen Makro-Ordner gibt es nicht mehr.",
+  "MFW.NoMacros": "Du hast noch keine Makros, die du nutzen kannst. Lege welche im Makro-Reiter der Seitenleiste an.",
+  "MFW.OpenFolder": "Als Rad öffnen",
+  "MFW.ToHotbar": "Rad auf die Schnellleiste legen"
+}

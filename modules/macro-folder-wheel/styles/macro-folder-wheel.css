@@ -1,0 +1,13 @@
+#macro-folder-wheel-overlay { position: fixed; inset: 0; z-index: calc(var(--z-index-tooltip, 9999) - 1); background: rgb(0 0 0 / 25%); }
+#macro-folder-wheel-overlay .ring { position: absolute; width: 0; height: 0; }
+#macro-folder-wheel-overlay .ring::before { content: ""; position: absolute; width: calc(2 * var(--r) + 72px); height: calc(2 * var(--r) + 72px); translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgb(18 16 16 / 92%) 0 38%, rgb(18 16 16 / 72%) 100%); }
+#macro-folder-wheel-overlay button { position: absolute; display: grid; place-items: center; margin: 0; padding: 0; min-height: 0; color: #f0ede8; }
+#macro-folder-wheel-overlay .middle { width: 104px; height: 104px; left: -52px; top: -52px; padding: 6px; border: none; border-radius: 50%; background: none; box-shadow: none; outline: none; font-size: 14px; line-height: 1.25; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
+#macro-folder-wheel-overlay .slot { width: 56px; height: 56px; left: -28px; top: -28px; border: 2px solid rgb(240 237 232 / 35%); border-radius: 10px; background: #2b2727; outline: none; }
+#macro-folder-wheel-overlay .slot.hot { border-color: #ffffff; background: #4a4242; box-shadow: 0 0 10px rgb(255 255 255 / 45%); }
+#macro-folder-wheel-overlay .slot img { width: 48px; height: 48px; border: none; border-radius: 7px; object-fit: cover; }
+#macro-folder-wheel-overlay .slot i { font-size: 22px; }
+#macro-folder-wheel-overlay .slot.folder { border-color: var(--folder, rgb(240 237 232 / 35%)); grid-template-rows: 1fr auto; padding: 4px 2px 3px; }
+#macro-folder-wheel-overlay .slot.folder.hot { border-color: #ffffff; }
+#macro-folder-wheel-overlay .slot .name { max-width: 50px; overflow: hidden; font-size: 11px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+#macro-folder-wheel-overlay .slot kbd { position: absolute; right: -6px; top: -6px; min-width: 16px; padding: 0 3px; border: none; border-radius: 8px; background: #121010; color: #f0ede8; font-size: 11px; line-height: 16px; text-align: center; box-shadow: none; }

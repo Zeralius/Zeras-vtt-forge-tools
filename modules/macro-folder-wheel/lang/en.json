@@ -1,0 +1,13 @@
+{
+  "MFW.Key": "Open the macro wheel",
+  "MFW.KeyHint": "Opens your macro folders as a wheel around the mouse. Click a macro, or keep the key pressed and let go over one.",
+  "MFW.Macros": "Macros",
+  "MFW.More": "More ({page} of {pages})",
+  "MFW.Empty": "Nothing in here",
+  "MFW.Back": "Back",
+  "MFW.Close": "Close",
+  "MFW.Gone": "That macro folder doesn't exist any more.",
+  "MFW.NoMacros": "You have no macros to use yet. Put some in the Macros tab of the sidebar.",
+  "MFW.OpenFolder": "Open as a wheel",
+  "MFW.ToHotbar": "Put wheel on the hotbar"
+}
