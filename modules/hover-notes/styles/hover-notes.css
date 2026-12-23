@@ -1,0 +1,4 @@
+[data-hover-note] { text-decoration: underline dotted; text-decoration-thickness: from-font; text-underline-offset: 3px; cursor: help; }
+.ProseMirror [data-hover-note] { cursor: text; background: rgb(255 196 0 / 22%); }
+#tooltip.hover-notes { max-width: 320px; padding: 8px 10px; font-size: 14px; line-height: 1.4; text-align: left; white-space: pre-line; overflow-wrap: break-word; }
+.hover-notes-word { margin: 0 0 6px; font-weight: bold; }

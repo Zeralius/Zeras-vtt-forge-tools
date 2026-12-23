@@ -1,0 +1,9 @@
+{
+  "HNOTES.Title": "Hover-Notiz",
+  "HNOTES.Note": "Notiz",
+  "HNOTES.Placeholder": "Erscheint, wenn jemand mit der Maus über den Text fährt",
+  "HNOTES.Save": "Speichern",
+  "HNOTES.Remove": "Notiz entfernen",
+  "HNOTES.Select": "Markiere erst Text, oder setze den Cursor in ein Wort.",
+  "HNOTES.Changed": "Der Text hat sich inzwischen geändert, die Notiz wurde deshalb nicht gesetzt. Bitte versuch es noch einmal."
+}

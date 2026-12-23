@@ -15,6 +15,7 @@ const byType = await loadModule('damage-by-type');
 const seeAs = await loadModule('see-as-player');
 const wheel = await loadModule('macro-folder-wheel');
 const situational = await loadModule('situational-buttons');
+const hover = await loadModule('hover-notes');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -855,6 +856,51 @@ test('situational-buttons: stored rows without a bonus or a kind of roll are lef
     assert.deepEqual(situational.cleanPresets([{ name: ' Bless ', formula: ' +1d4 ', on: ['save', 'nonsense'] }, { name: 'x', formula: '', on: ['save'] }, { name: 'y', formula: '2', on: [] }, null]),
         [{ name: 'Bless', formula: '+1d4', on: ['save'] }]);
     assert.deepEqual(situational.cleanPresets(null), []);
+});
+
+// ── Hover Notes ─────────────────────────────────────────────────────────────────────────────────
+
+test('hover-notes: a note goes onto a span and comes off without a trace', () => {
+    const attrs = hover.withNote(undefined, 'Old king');
+    assert.equal(hover.noteOf(attrs), 'Old king');
+    assert.equal(attrs._preserve['data-tooltip-text'], 'Old king', 'the attribute Foundry shows by itself');
+    assert.equal(hover.withoutNote(attrs), null);
+    assert.equal(hover.noteOf(undefined), null);
+    assert.equal(hover.noteOf({ _preserve: { 'data-tooltip-text': 'not ours' } }), null);
+});
+
+test('hover-notes: the style and class of a span survive a note', () => {
+    const styled = { classes: 'fancy', _preserve: { style: 'letter-spacing: 2px' } };
+    const noted = hover.withNote(styled, 'x');
+    assert.equal(noted._preserve.style, 'letter-spacing: 2px');
+    assert.deepEqual(hover.withoutNote(noted), styled);
+    assert.deepEqual(hover.withoutNote(hover.withNote({ classes: 'fancy', _preserve: {} }, 'x')), { classes: 'fancy', _preserve: {} });
+});
+
+test('hover-notes: the word at the cursor', () => {
+    const at = (text, offset) => { const w = hover.wordAt(text, offset); return w && text.slice(w.from, w.to); };
+    assert.equal(at('Der König schläft.', 6), 'König');
+    assert.equal(at('Der König schläft.', 4), 'König', 'right before it');
+    assert.equal(at('Der König schläft.', 9), 'König', 'right after it');
+    assert.equal(at("Vael'Dorn-Ruh lies", 3), "Vael'Dorn-Ruh");
+    assert.equal(at('a  b', 2), null);
+    assert.equal(at('a - b', 2), null, 'a dash is no word');
+    assert.equal(at('', 0), null);
+});
+
+test('hover-notes: spaces around a selection are left out', () => {
+    assert.deepEqual(hover.trimmed(10, 16, 'King  '), { from: 10, to: 14 });
+    assert.deepEqual(hover.trimmed(10, 19, ' old King'), { from: 11, to: 19 });
+    assert.equal(hover.trimmed(10, 12, '  '), null);
+});
+
+test('hover-notes: a note with bold text in it is one note', () => {
+    const pieces = [{ from: 1, to: 5, note: null }, { from: 5, to: 8, note: 'A' }, { from: 8, to: 12, note: 'A' }, { from: 12, to: 15, note: 'B' }];
+    assert.deepEqual(hover.noteAround(pieces, 9), { from: 5, to: 12, note: 'A' });
+    assert.deepEqual(hover.noteAround(pieces, 5), { from: 5, to: 12, note: 'A' });
+    assert.deepEqual(hover.noteAround(pieces, 12), { from: 12, to: 15, note: 'B' });
+    assert.deepEqual(hover.noteAround(pieces, 15), { from: 12, to: 15, note: 'B' }, 'at the very end');
+    assert.equal(hover.noteAround(pieces, 3), null);
 });
 
 test('the bundle lists every module except the ones left out on purpose', () => {

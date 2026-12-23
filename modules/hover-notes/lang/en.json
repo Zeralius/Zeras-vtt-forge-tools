@@ -1,0 +1,9 @@
+{
+  "HNOTES.Title": "Hover note",
+  "HNOTES.Note": "Note",
+  "HNOTES.Placeholder": "Shown when someone hovers over the text",
+  "HNOTES.Save": "Save",
+  "HNOTES.Remove": "Remove note",
+  "HNOTES.Select": "Select some text first, or put the cursor in a word.",
+  "HNOTES.Changed": "The text has changed in the meantime, so the note wasn't added. Please try again."
+}

@@ -14,7 +14,7 @@ export const BUNDLE_ID = 'zeras-forge-tools';
 
 // Modules without a first release yet. The bundle can't depend on a zip that doesn't exist: take a
 // module out of this list when it is released, then run `npm run bundle`.
-export const NOT_RELEASED = ['damage-by-type', 'see-as-player', 'macro-folder-wheel', 'situational-buttons'];
+export const NOT_RELEASED = ['damage-by-type', 'see-as-player', 'macro-folder-wheel', 'situational-buttons', 'hover-notes'];
 
 // Modules the bundle leaves out. They have their own install link and releases like the rest, but
 // do nothing on their own: Meows Kit only imports what the Meows desktop app writes.
