@@ -1,0 +1,8 @@
+{
+  "DBT.Enabled": "Split damage by type",
+  "DBT.EnabledHint": "Floats one number per damage type over a token, in the colour of the type. Off shows the single number of the D&D 5e system.",
+  "DBT.Names": "Name the damage type",
+  "DBT.NamesHint": "Writes the type next to the number, like \"−4 Fire\". Without it only the colour tells them apart.",
+  "DBT.Size": "Size of the numbers (%)",
+  "DBT.SizeHint": "How big the numbers are for you. Heavy blows are always bigger than scratches."
+}

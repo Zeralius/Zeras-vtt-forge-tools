@@ -11,6 +11,7 @@ const hp = await loadModule('hp-in-bar');
 const ledger = await loadModule('dice-ledger');
 const glance = await loadModule('conditions-at-a-glance');
 const purse = await loadModule('purse');
+const byType = await loadModule('damage-by-type');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -656,6 +657,60 @@ test('purse: half a coin is not five hundred, and odd words are not coins', () =
     assert.equal(purse.parseNumber('1.500'), 1500);
     assert.equal(purse.parseCoins('1 gp 5 constructor', words), null);
     assert.equal(purse.parseCoins('5 tostring', words), null);
+});
+
+// ── Damage by Type ──────────────────────────────────────────────────────────────────────────────
+
+const damageTypes = { slashing: {}, fire: {}, cold: {} };
+
+test('damage-by-type: damage is added up per type, the most first', () => {
+    const parts = byType.splitDamage([{ type: 'fire', value: 3 }, { type: 'slashing', value: 7 }, { type: 'fire', value: 1 }, { type: 'cold', value: 0 }], damageTypes);
+    assert.deepEqual(parts, [{ type: 'slashing', value: 7 }, { type: 'fire', value: 4 }]);
+});
+
+test('damage-by-type: with an untyped or healing part it leaves the number to dnd5e', () => {
+    assert.deepEqual(byType.splitDamage([{ value: 8 }], damageTypes), []);
+    assert.deepEqual(byType.splitDamage([{ type: 'fire', value: 3 }, { value: 8 }], damageTypes), []);
+    assert.deepEqual(byType.splitDamage([{ type: 'healing', value: -8 }], damageTypes), []);
+    assert.deepEqual(byType.splitDamage([{ type: 'constructor', value: 8 }], damageTypes), []);
+    assert.deepEqual(byType.splitDamage(undefined, damageTypes), []);
+});
+
+test('damage-by-type: rounded parts add up to the total dnd5e takes off', () => {
+    const p = (type, value) => ({ type, value });
+    // Half of 7 and half of 5 are 3.5 + 2.5 = 6, not 3 + 2.
+    assert.deepEqual(byType.roundParts([p('slashing', 3.5), p('fire', 2.5)]), [p('slashing', 4), p('fire', 2)]);
+    assert.deepEqual(byType.roundParts([p('fire', 3.5)]), [p('fire', 3)]);
+    assert.deepEqual(byType.roundParts([p('fire', 3), p('cold', 0.5)]), [p('fire', 3)]);
+    for (const values of [[1.5, 1.5, 1.5], [0.25, 0.25, 0.5], [9, 4.5, 0.5]]) {
+        const sum = byType.roundParts(values.map(v => p('fire', v))).reduce((n, x) => n + x.value, 0);
+        assert.equal(sum, Math.trunc(values.reduce((n, v) => n + v, 0)));
+    }
+});
+
+test('damage-by-type: dark colours are lifted until they read, bright ones stay', () => {
+    assert.equal(byType.readable(0xFFD700), 0xFFD700);
+    for (const dark of [0x0000A0, 0x8B0000, 0x006400, 0x800080, 0x000000]) {
+        assert.ok(byType.luminance(byType.readable(dark)) >= 0.2, dark.toString(16));
+    }
+    const blue = byType.readable(0x0000A0);
+    assert.ok((blue & 255) > (blue >> 16), 'still blue');
+});
+
+test('damage-by-type: heavier blows are bigger, and a creature without hit points does not break it', () => {
+    assert.ok(byType.fontSize(20, 40) > byType.fontSize(5, 40));
+    assert.equal(byType.fontSize(400, 40), byType.fontSize(40, 40));
+    assert.equal(byType.fontSize(5, 0), 20);
+    assert.equal(byType.fontSize(5, 0, 200), 40);
+});
+
+test('damage-by-type: a hit is matched to its own numbers, and old ones are dropped', () => {
+    const list = [{ total: -9, time: 0 }, { total: -5, time: 9000 }, { total: -7, time: 9000 }, { total: -5, time: 9500 }];
+    assert.equal(byType.takeMatching(list, e => e.total === -7, 10000).total, -7);
+    assert.deepEqual(list, [{ total: -5, time: 9500 }]);
+    assert.equal(byType.takeMatching(list, e => e.total === -1, 10000), null);
+    assert.equal(list.length, 1);
+    assert.equal(byType.takeMatching(list, () => true, 99999), null);
 });
 
 test('the bundle lists every module except the ones left out on purpose', () => {

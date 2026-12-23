@@ -17,6 +17,7 @@ with a specific system say so.
 | [Dice Ledger](modules/dice-ledger) | `dice-ledger` | Any | 0.2.0 |
 | [Conditions at a Glance](modules/conditions-at-a-glance) | `conditions-at-a-glance` | D&D 5e | 0.2.0 |
 | [Purse](modules/purse) | `purse` | D&D 5e | 0.1.0 |
+| [Damage by Type](modules/damage-by-type) | `damage-by-type` | D&D 5e | 0.1.0 |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
@@ -45,6 +46,9 @@ saves ("Wis DC 15 at the end of its turns") with Passed and Failed buttons.
 
 **Purse** pays and receives coins the way you say them: type "7 sp" and a purse with one gold piece
 hands it over and gets 3 sp back. It never spends more than there is.
+
+**Damage by Type** splits the number that floats up from a token by damage type: a flaming sword shows 7 slashing and
+4 fire, each in its own colour, where D&D 5e shows a red 11. Needs no other module.
 
 ---
 
@@ -84,6 +88,7 @@ Each module has its own manifest URL:
 | Dice Ledger | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/dice-ledger/module.json` |
 | Conditions at a Glance | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/conditions-at-a-glance/module.json` |
 | Purse | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/purse/module.json` |
+| Damage by Type | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/damage-by-type/module.json` |
 
 Or grab a zip from the [releases page](https://github.com/Zeralius/Zeras-vtt-forge-tools/releases)
 and drop the extracted folder into `Data/modules/`.

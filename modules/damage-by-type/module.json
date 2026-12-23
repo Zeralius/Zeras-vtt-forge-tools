@@ -1,0 +1,42 @@
+{
+  "id": "damage-by-type",
+  "title": "Damage by Type",
+  "description": "Floating damage numbers in the colour of their D&D 5e damage type: a flaming sword shows its slashing and its fire damage as two numbers instead of one red total.",
+  "authors": [
+    {
+      "name": "Zeralius"
+    }
+  ],
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {}
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/damage-by-type.js"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "path": "lang/de.json"
+    }
+  ],
+  "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
+  "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/damage-by-type/module.json",
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/damage-by-type-v0.1.0/damage-by-type.zip"
+}
