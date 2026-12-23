@@ -14,6 +14,7 @@ const purse = await loadModule('purse');
 const byType = await loadModule('damage-by-type');
 const seeAs = await loadModule('see-as-player');
 const wheel = await loadModule('macro-folder-wheel');
+const situational = await loadModule('situational-buttons');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -807,6 +808,53 @@ test('macro-folder-wheel: slots never overlap, and the wheel stays in the window
     assert.deepEqual(wheel.fitCenter(0, 5000, 92, 1280, 800), { x: 136, y: 664 });
     assert.deepEqual(wheel.fitCenter(500, 400, 92, 1280, 800), { x: 500, y: 400 });
     assert.deepEqual(wheel.fitCenter(10, 10, 92, 200, 800), { x: 100, y: 136 }, 'a window too narrow');
+});
+
+// ── Situational Buttons ─────────────────────────────────────────────────────────────────────────
+
+test('situational-buttons: the kind of roll comes from dnd5e\'s hook names', () => {
+    assert.equal(situational.kindOf(['attack', 'd20Test']), 'attack');
+    assert.equal(situational.kindOf(['damage']), 'damage');
+    assert.equal(situational.kindOf(['skill', 'abilityCheck', 'd20Test']), 'check');
+    assert.equal(situational.kindOf(['initiativeDialog', 'abilityCheck', 'd20Test']), 'check');
+    assert.equal(situational.kindOf(['SavingThrow', 'd20Test', '']), 'save');
+    assert.equal(situational.kindOf(['deathSave']), 'save');
+    assert.equal(situational.kindOf(['hitDie']), null);
+    assert.equal(situational.kindOf(undefined), null);
+});
+
+test('situational-buttons: a bonus is read term by term', () => {
+    assert.deepEqual(situational.termsOf('1d4 - 2 + (3 - 1)[fire - cold]'), ['+1d4', '-2', '+(3 - 1)[fire - cold]']);
+    assert.deepEqual(situational.termsOf('−1d4'), ['-1d4'], 'a real minus sign');
+    assert.deepEqual(situational.termsOf('5 + -1d4 - -2'), ['+5', '-1d4', '+2']);
+    assert.deepEqual(situational.termsOf('2 * -1'), ['+2 * -1']);
+    assert.deepEqual(situational.termsOf('  '), []);
+});
+
+test('situational-buttons: pressing adds, pressing again takes it out and leaves the rest', () => {
+    assert.equal(situational.toggle('', '+1d4'), '1d4');
+    assert.equal(situational.toggle('', '-1d4'), '-1d4');
+    assert.equal(situational.toggle('3', '-1d4'), '3 - 1d4');
+    assert.equal(situational.toggle('3 - 1d4', '-1d4'), '3');
+    assert.equal(situational.toggle('1d4 + 3', '+1D4'), '3');
+    assert.equal(situational.toggle(situational.toggle('', '1d4+2'), '1d4+2'), '');
+    assert.equal(situational.toggle('1d4', ''), '1d4');
+    assert.equal(situational.toggle('1d4', '+1d4', false), '1d4 + 1d4', 'another button with the same bonus');
+    assert.equal(situational.isOn('1d4', '-1d4'), false);
+});
+
+test('situational-buttons: one d4 lights one button, the one that was pressed', () => {
+    const formulas = ['+1d4', '-1d4', '+1d4'];
+    assert.deepEqual(situational.litButtons('1d4', formulas), [true, false, false]);
+    assert.deepEqual(situational.litButtons('1d4', formulas, [2]), [false, false, true]);
+    assert.deepEqual(situational.litButtons('1d4 + 1d4', formulas), [true, false, true]);
+    assert.deepEqual(situational.litButtons('', formulas, [2, 9]), [false, false, false], 'cleared by hand');
+});
+
+test('situational-buttons: stored rows without a bonus or a kind of roll are left out', () => {
+    assert.deepEqual(situational.cleanPresets([{ name: ' Bless ', formula: ' +1d4 ', on: ['save', 'nonsense'] }, { name: 'x', formula: '', on: ['save'] }, { name: 'y', formula: '2', on: [] }, null]),
+        [{ name: 'Bless', formula: '+1d4', on: ['save'] }]);
+    assert.deepEqual(situational.cleanPresets(null), []);
 });
 
 test('the bundle lists every module except the ones left out on purpose', () => {

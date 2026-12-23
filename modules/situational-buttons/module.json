@@ -1,0 +1,45 @@
+{
+  "id": "situational-buttons",
+  "title": "Situational Buttons",
+  "description": "Puts buttons like Bless +1d4, Guidance +1d4 or Bardic Inspiration +1d6 under the Situational Bonus of the D&D 5e roll dialog, so nobody types them. The buttons are yours to change.",
+  "authors": [
+    {
+      "name": "Zeralius"
+    }
+  ],
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {}
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/situational-buttons.js"
+  ],
+  "styles": [
+    "styles/situational-buttons.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "path": "lang/de.json"
+    }
+  ],
+  "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
+  "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/situational-buttons/module.json",
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/situational-buttons-v0.1.0/situational-buttons.zip"
+}
