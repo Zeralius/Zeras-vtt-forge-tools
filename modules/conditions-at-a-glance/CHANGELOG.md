@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.3.0
 
 - **Still on**, a new list for the GM: every condition and effect that is still on anyone, for the party, this
   scene or the whole world. Tick and remove. It opens after a fight if something is left; a setting turns that off.
