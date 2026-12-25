@@ -16,3 +16,16 @@
 .target-picker .targets button[aria-pressed="true"] { background: #7a3410; border-color: #ff9d57; color: #ffffff; }
 .target-picker .targets button[aria-pressed="true"] small { color: #ffffff; }
 .target-picker .targets button i { flex: none; margin: 0; }
+
+.target-picker-card { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.target-picker-card[hidden] { display: none; }
+.target-picker-card .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.target-picker-card .statuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.message .target-picker-card button { display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 0; height: 26px; min-height: 0; margin: 0; padding: 0 8px; font-size: 12px; font-weight: normal; line-height: 1; text-transform: none; }
+.message .target-picker-card .actions .damage { flex: 1 0 auto; font-weight: bold; }
+.message .target-picker-card .statuses button { justify-content: flex-start; }
+.target-picker-card button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.target-picker-card button i { margin: 0; }
+.target-picker-card button img { flex: none; width: 16px; height: 16px; border: none; object-fit: contain; }
+.message .target-picker-card button[aria-pressed="true"] { background: #7a3410; border-color: #ff9d57; color: #ffffff; }
+.target-picker-card button[aria-pressed="true"]:disabled { opacity: 0.6; }

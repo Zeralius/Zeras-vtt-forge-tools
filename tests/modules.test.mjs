@@ -1021,3 +1021,20 @@ test('target-picker: damage goes to the next attack without any, natural 1s last
     assert.equal(picker.nextShot([{ done: true }, { fumble: true }]), 1);
     assert.equal(picker.nextShot([{ done: true }]), -1);
 });
+
+test('target-picker: who an attack hit, and when damage is offered', () => {
+    const [low, high, covered] = [{ ac: 12 }, { ac: 18 }, { ac: null }];
+    assert.deepEqual(picker.whoIsHit([low, high, covered], { total: 16 }), [low]);
+    assert.deepEqual(picker.whoIsHit([high], { total: 18 }), [high], 'meeting it is enough');
+    assert.deepEqual(picker.whoIsHit([high, covered], { total: 11, critical: true }), [high]);
+    assert.deepEqual(picker.whoIsHit([low], { total: 14, fumble: true }), []);
+    assert.equal(picker.offersDamage([low], { total: 16 }), true);
+    assert.equal(picker.offersDamage([high], { total: 16 }), false);
+    assert.equal(picker.offersDamage([high], { total: 16 }, false), true, 'no button would tell the player it missed');
+    assert.equal(picker.offersDamage([high], { total: 9, fumble: true }, false), false, 'everyone sees a natural 1');
+    assert.equal(picker.offersDamage([], { total: 5 }), true);
+});
+
+test('target-picker: conditions without levels and without what is none by the rules', () => {
+    assert.deepEqual(picker.plainConditions({ prone: {}, burning: { pseudo: true }, exhaustion: { levels: 6 }, stunned: {} }), ['prone', 'stunned']);
+});

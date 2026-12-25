@@ -36,5 +36,16 @@
   "TPICK.Shelter": "{feature} schützt",
   "TPICK.Choice": "Wen betrifft es?",
   "TPICK.Setting.effects": "Verstärkungen direkt anwenden",
-  "TPICK.Setting.effectsHint": "Segnen und andere Zauber ohne Rettungswurf legen ihren Effekt sofort auf die gewählten Ziele, und D&D 5e rechnet ihn bei ihren Würfen ein. Dafür muss eine Spielleitung online sein."
+  "TPICK.Setting.effectsHint": "Segnen und andere Zauber ohne Rettungswurf legen ihren Effekt sofort auf die gewählten Ziele, und D&D 5e rechnet ihn bei ihren Würfen ein. Dafür muss eine Spielleitung online sein.",
+  "TPICK.Damage": "Schaden",
+  "TPICK.CriticalDamage": "Kritischer Schaden",
+  "TPICK.DamageDone": "Schon gewürfelt. Klicke, um noch einmal zu würfeln.",
+  "TPICK.Status": "Status",
+  "TPICK.Already": "{name}: schon da, nicht von diesem Angriff",
+  "TPICK.NoGM": "Nichts geändert: Dafür muss eine Spielleitung online sein.",
+  "TPICK.Setting.cards": "Knöpfe unter Angriffen und Zaubern",
+  "TPICK.Setting.cardsHint": "Im Chat bekommen deine Angriffe, die treffen, Knöpfe, um ihren Schaden zu würfeln und dem Ziel einen Effekt oder Zustand zu geben. Zauber mit einem Bereich bekommen einen, der ihn von der Karte entfernt.",
+  "TPICK.Setting.statuses": "Spieler dürfen Zustände geben",
+  "TPICK.Setting.statusesHint": "Spieler können allen, die sie treffen, direkt am Angriff im Chat Zustände und die Effekte des Zaubers geben. Ohne diese Einstellung kann das nur die Spielleitung. Eine Spielleitung muss online sein.",
+  "TPICK.RemoveArea": "Bereich entfernen"
 }

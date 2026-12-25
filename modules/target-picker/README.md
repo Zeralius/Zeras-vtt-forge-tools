@@ -20,9 +20,24 @@ Your pick is a normal Foundry target, so chat cards and animation modules work w
 ## Several beams
 
 Eldritch Blast and Scorching Ray ask *Attack 1 of 4*, *Attack 2 of 4* and so on, each with its own
-target. Close the dialog to stop; the *Attack* button on the card goes on from there. For damage, press
-*Damage* on the card once per hit: the window lists the attacks with their targets and results, and
-starts with the next one.
+target. Close the dialog to stop; the *Attack* button on the card goes on from there. Then roll the
+damage right below each hit.
+
+## Below each hit
+
+An attack that hits gets its own buttons in the chat, so nobody has to scroll up to the spell:
+
+- **Damage** rolls for this attack and this target, as critical damage after a critical hit. A tick
+  shows that it's done.
+- **The spell's effects**, like the slowing one of Ray of Frost, go onto the target with a click.
+- **Status** opens the conditions, from Blinded to Unconscious. Click one to give it to the target,
+  click again to take it off. What the target already had from elsewhere stays.
+
+This works for players too, as long as a GM is online. The GM can turn that off with *Players may give
+statuses*. Exhaustion isn't in the list, because it counts in levels.
+
+If D&D 5e is set to keep hits and misses from players (*Attack Result Visibility*, the default), they get
+the buttons below misses as well. Otherwise the buttons would give the result away.
 
 ## Areas
 
@@ -30,6 +45,8 @@ Place a Fireball and everyone you can see in it is targeted. If the caster has *
 evocations) or **Careful Spell** (for saves), a window shows who is in the area. Your allies start out
 safe, as many as the feature covers, and you can change it. Someone kept safe isn't targeted at all, so
 they neither save nor take damage. Without such a feature your friends are hit, and you get a warning.
+
+**Remove area**, on the spell's card and below its damage, takes the marking off the map again.
 
 ## Buffs
 

@@ -109,6 +109,26 @@ export function nextShot(shots) {
     return i < 0 ? shots.findIndex(shot => !shot.done) : i;
 }
 
+/**
+ * Who an attack hit, by armour class: a natural 20 always hits, a natural 1 never does. No armour
+ * class means total cover. Without `known`, for players who aren't told the result, that's everyone.
+ */
+export function whoIsHit(targets, { total, critical = false, fumble = false }, known = true) {
+    if (!known) return targets;
+    return targets.filter(({ ac }) => ac != null && (critical || (!fumble && total >= ac)));
+}
+
+/** Whether damage is offered below an attack: it hit someone, or nobody can tell. A natural 1 is a miss for all to see. */
+export function offersDamage(targets, roll, known = true) {
+    if (roll.fumble) return false;
+    return !known || !targets.length || whoIsHit(targets, roll).length > 0;
+}
+
+/** The conditions to choose from. Exhaustion counts in levels, and the rest are no conditions by the rules. */
+export function plainConditions(types) {
+    return Object.keys(types).filter(id => !types[id].pseudo && !types[id].levels);
+}
+
 
 // ── What Foundry and dnd5e know ──────────────────────────────────────────────────────────────────
 
@@ -414,16 +434,28 @@ async function applyEffect(card) {
     if (gm ? gm !== game.user : !card.isAuthor) return;
     const activity = card.getAssociatedActivity?.({ scaled: true });
     const effect = activity && helps(activity) ? activity.applicableEffects[0].effect : null;
+    if (!effect) return;
+    for (const target of targetsOf(card)) {
+        const actor = actorOf(target);
+        if (actor?.isOwner) await putOn(card, effect, actor);
+    }
+}
+
+/** The targets written down in a chat card. dnd5e 5 and older kept them in a flag. */
+const targetsOf = card => [...card.system?.targets ?? card.flags?.dnd5e?.targets ?? []];
+
+function actorOf(target) {
+    const document = fromUuidSync(target.token ?? target.actor ?? target.uuid, { strict: false });
+    return document?.actor ?? document ?? null;
+}
+
+/** dnd5e's own "Apply" button, without the button: it also ties the effect to concentration. */
+async function putOn(card, effect, actor) {
     const tray = customElements.get('effect-application');
-    if (!effect || !tray) return;
-    // dnd5e's own "Apply" button, without the button: it also ties the effect to concentration.
+    if (!tray) return;
     const element = new tray();
     element.chatMessage = card;
-    for (const target of card.system?.targets ?? card.flags?.dnd5e?.targets ?? []) {
-        const document = await fromUuid(target.token ?? target.actor ?? target.uuid);
-        const actor = document?.actor ?? document;
-        if (actor?.isOwner) await element._applyEffectToActor(effect, actor);
-    }
+    await element._applyEffectToActor(effect, actor);
 }
 
 Hooks.on('createChatMessage', card => { if (card.flags?.[MODULE_ID]?.apply) applyEffect(card); });
@@ -463,7 +495,7 @@ Hooks.on('dnd5e.postRollAttack', (rolls, { subject }) => {
     if (!shot) return;
     rolling.delete(subject);
     const { volley, token } = shot;
-    volley.shots.push({ token, name: token ? nameOf(token) : t('TPICK.Nobody'), total: rolls[0].total, critical: rolls[0].isCritical, fumble: rolls[0].isFumble, done: false });
+    volley.shots.push({ message: rolls[0].parent?.id, token, name: token ? nameOf(token) : t('TPICK.Nobody'), total: rolls[0].total, critical: rolls[0].isCritical, fumble: rolls[0].isFumble, done: false });
     if (volley.shots.length >= volley.total) return;
     subject.rollAttack({}, {}, { data: { system: { origin: volley.id }, 'flags.dnd5e.originatingMessage': volley.id } });
 });
@@ -482,7 +514,8 @@ function aim(config, volley, index) {
 
 Hooks.on('dnd5e.preRollDamage', (config, dialog, message) => {
     if (!setting('enabled') || config.subject?.type !== 'attack') return;
-    const volley = volleyOf(config, message);
+    // From the button below an attack it's clear which one is meant.
+    const volley = config[FROM] ? null : volleyOf(config, message);
     if (!volley?.shots.length) return;
     aim(config, volley, Math.max(0, nextShot(volley.shots)));
     if (dialog.options) delete dialog.options.defaultButton;
@@ -511,11 +544,231 @@ Hooks.on('renderRollConfigurationDialog', app => {
 });
 
 Hooks.on('dnd5e.postDamageRollConfiguration', (rolls, config, dialog, message) => {
+    if (config[FROM] && rolls.length) return markDone(config[FROM]);
     const chosen = damaging.get(config);
     if (!chosen || !rolls.length) return;
     const shot = chosen.volley.shots[chosen.index];
     shot.done = true;
+    markDone(shot.message);
     updateMessage(message.data, shot.token && !shot.token.destroyed ? [shot.token] : []);
+});
+
+
+// ── Buttons below the cards ──────────────────────────────────────────────────────────
+
+// dnd5e's Damage button is on the spell's card, which four attacks later is far up in the chat. So
+// each attack that hits gets its own, plus buttons for the spell's effects and for conditions. Spells
+// with an area get one that removes it from the map.
+
+/** On a damage roll: the attack card it was started from. */
+const FROM = 'targetPickerAttack';
+/** Attack cards whose conditions are unfolded. */
+const unfolded = new Set();
+
+const isAttack = card => card.type === 'attack' || card.flags?.dnd5e?.roll?.type === 'attack';
+
+const cardOrigin = card => game.messages.get(card.system?.origin?.id ?? card.system?.origin ?? card.flags?.dnd5e?.originatingMessage) ?? card;
+
+/** The card's targets, how the attack went and whether this user is told, and who was hit. */
+function outcomeOf(card) {
+    const [roll] = card.rolls;
+    const result = { total: roll?.total, critical: Boolean(roll?.isCritical), fumble: Boolean(roll?.isFumble) };
+    const known = game.user.isGM || game.settings.get('dnd5e', 'attackRollVisibility') !== 'none';
+    const targets = targetsOf(card);
+    return { result, known, targets, hit: whoIsHit(targets, result, known), damage: offersDamage(targets, result, known) };
+}
+
+/** Remembers on the attack's card that its damage was rolled. */
+function markDone(id) {
+    const card = game.messages.get(id);
+    if (card?.isOwner && !card.getFlag(MODULE_ID, 'done')) card.setFlag(MODULE_ID, 'done', true);
+    for (const volley of volleys.values()) for (const shot of volley.shots) if (shot.message === id) shot.done = true;
+}
+
+async function rollDamageFor(card, event) {
+    const origin = cardOrigin(card);
+    const activity = origin.getAssociatedActivity({ scaled: true }) ?? card.getAssociatedActivity();
+    if (!activity) return;
+    const { result, targets } = outcomeOf(card);
+    setTargets(targets.map(target => fromUuidSync(target.token, { strict: false })).filter(token => token?.parent === canvas.scene).map(token => token.id));
+    const old = card.flags?.dnd5e?.roll ?? {};
+    const names = targets.map(target => target.name).join(', ');
+    // dnd5e takes the card that was clicked in for the spell's. A click on nothing keeps the one given below.
+    const { clientX, clientY, shiftKey, altKey, ctrlKey, metaKey } = event;
+    await activity.rollDamage({
+        event: new PointerEvent('click', { clientX, clientY, shiftKey, altKey, ctrlKey, metaKey }),
+        ability: card.system?.ability ?? undefined,
+        ammunition: card.system?.ammunitionItem ?? activity.actor?.items.get(old.ammunition) ?? undefined,
+        attackMode: card.system?.mode ?? old.attackMode ?? undefined,
+        isCritical: result.critical,
+        [FROM]: card.id
+    }, {
+        options: {
+            ...(result.critical ? { defaultButton: 'critical' } : {}),
+            ...(names ? { window: { subtitle: `${activity.item.name} · ${names}` } } : {})
+        }
+    }, {
+        data: {
+            // The attack's own targets, also when its tokens are on another scene by now.
+            system: { origin: origin.id, ...(card.system?.targets ? { targets: card.system.toObject().targets } : {}) },
+            'flags.dnd5e.originatingMessage': origin.id
+        }
+    });
+}
+
+/** What to give a target or take off again. Players may not change enemies, so it goes onto the card, for a GM. */
+async function give(card, kind, id, on) {
+    if (!game.users.activeGM && !outcomeOf(card).hit.every(target => actorOf(target)?.isOwner)) {
+        return ui.notifications.warn(t('TPICK.NoGM'));
+    }
+    await card.update({ [`flags.${MODULE_ID}.give.${kind}.${id}`]: { on, at: Date.now() } });
+}
+
+const copiesOf = (effect, actor) => actor.effects.filter(e => [e._stats.duplicateSource, e._stats.compendiumSource].includes(effect.uuid));
+
+Hooks.on('updateChatMessage', async (card, changes, options, userId) => {
+    const wanted = changes.flags?.[MODULE_ID]?.give;
+    if (!wanted || !isAttack(card)) return;
+    const gm = game.users.activeGM;
+    if (gm ? gm !== game.user : userId !== game.user.id) return;
+    if (!setting('statuses') && !game.users.get(userId)?.isGM) return;
+    const origin = cardOrigin(card);
+    const known = plainConditions(CONFIG.DND5E.conditionTypes);
+    const effects = effectsOf(card);
+    // Players who aren't told the result can click on a miss too. Then it's done as asked, which gives nothing away.
+    const { targets, result } = outcomeOf(card);
+    const hit = whoIsHit(targets, result);
+    for (const target of hit.length ? hit : targets) {
+        const actor = actorOf(target);
+        if (!actor?.isOwner) continue;
+        for (const [id, { on }] of Object.entries(wanted.statuses ?? {})) {
+            if (known.includes(id)) await actor.toggleStatusEffect(id, { active: on });
+        }
+        for (const [id, { on }] of Object.entries(wanted.effects ?? {})) {
+            const effect = effects.find(e => e.id === id);
+            if (!effect) continue;
+            if (on) await putOn(origin, effect, actor);
+            else await actor.deleteEmbeddedDocuments('ActiveEffect', copiesOf(effect, actor).map(e => e.id));
+        }
+    }
+});
+
+/** The effects that come with the attack, like the one of Ray of Frost. */
+const effectsOf = card => (cardOrigin(card).getAssociatedActivity?.({ scaled: true }) ?? card.getAssociatedActivity?.())
+    ?.applicableEffects?.map(e => e.effect).filter(Boolean) ?? [];
+
+const symbol = name => make('i', { className: `fa-solid ${name}`, inert: true });
+const picture = src => make('img', { src, alt: '' });
+
+function button(icon, label, onClick, props = {}) {
+    const element = make('button', { type: 'button', ...props });
+    element.append(icon, make('span', { textContent: label }));
+    element.addEventListener('click', async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        element.disabled = true;
+        try { await onClick(event); } finally { element.disabled = props.disabled ?? false; }
+    });
+    return element;
+}
+
+/** What can be done from a card, in a row below it. Without anything to do it stays there, hidden. */
+function followUp(card) {
+    const section = make('section', { className: `${MODULE_ID}-card` });
+    section.dataset.card = card.id;
+    const actions = make('div', { className: 'actions' });
+    section.append(actions);
+    if (isAttack(card)) attackActions(card, section, actions);
+    else areaActions(card, actions);
+    section.hidden = !actions.children.length;
+    return section;
+}
+
+function attackActions(card, section, actions) {
+    const { result, hit, targets, damage } = outcomeOf(card);
+    const activity = card.getAssociatedActivity?.();
+    if (!damage || !activity) return;
+
+    if (activity.damage?.parts?.length || activity.damage?.includeBase) {
+        const done = card.getFlag(MODULE_ID, 'done');
+        actions.append(button(symbol(done ? 'fa-check' : 'fa-burst'), t(result.critical ? 'TPICK.CriticalDamage' : 'TPICK.Damage'),
+            event => rollDamageFor(card, event), { className: done ? 'done' : 'damage', title: done ? t('TPICK.DamageDone') : '' }));
+    }
+
+    const actors = hit.map(actorOf).filter(Boolean);
+    if (targets.length && actors.length && (game.user.isGM || setting('statuses'))) {
+        const given = card.getFlag(MODULE_ID, 'give') ?? {};
+        const toggle = (kind, id, name, img, has) => {
+            // Poisoned by something else before: that isn't this attack's to take away.
+            const foreign = has && !given[kind]?.[id]?.on;
+            const element = button(picture(img), name, () => give(card, kind, id, !has), {
+                className: 'toggle', disabled: foreign, title: foreign ? t('TPICK.Already', { name }) : ''
+            });
+            element.ariaPressed = String(has);
+            return element;
+        };
+        for (const effect of effectsOf(card)) {
+            actions.append(toggle('effects', effect.id, effect.name, effect.img, actors.every(actor => copiesOf(effect, actor).length)));
+        }
+        const unfold = button(symbol('fa-person-falling-burst'), t('TPICK.Status'), () => {
+            if (!unfolded.delete(card.id)) unfolded.add(card.id);
+            redraw(card.id);
+        });
+        unfold.ariaExpanded = String(unfolded.has(card.id));
+        actions.append(unfold);
+        if (unfolded.has(card.id)) {
+            const list = make('div', { className: 'statuses' });
+            const types = CONFIG.DND5E.conditionTypes;
+            list.append(...plainConditions(types).map(id => {
+                const type = types[id];
+                return toggle('statuses', id, t(type.name ?? type.label), type.img ?? type.icon, actors.every(actor => actor.statuses.has(id)));
+            }));
+            section.append(list);
+        }
+    }
+}
+
+/** The areas on this map that a spell's card placed, as far as this user may remove them. */
+function areasOf(card) {
+    const origin = cardOrigin(card);
+    const uuid = origin.system?.activity?.uuid ?? origin.flags?.dnd5e?.activity?.uuid;
+    const areas = canvas?.scene ? [...game.release.generation < 14 ? canvas.scene.templates : canvas.scene.regions] : [];
+    return areas.filter(area => {
+        const [own, theirs] = [area.flags?.[MODULE_ID]?.card, area.flags?.dnd5e ?? {}];
+        // Areas from before this module was on don't know their card, only their spell.
+        return area.isOwner && (own ? own === origin.id : Boolean(uuid) && [theirs.activity, theirs.origin].includes(uuid));
+    });
+}
+
+function areaActions(card, actions) {
+    if (!areasOf(card).length) return;
+    actions.append(button(symbol('fa-eraser'), t('TPICK.RemoveArea'), async () => {
+        const areas = areasOf(card);
+        if (areas.length) await areas[0].parent.deleteEmbeddedDocuments(areas[0].documentName, areas.map(area => area.id));
+    }));
+}
+
+/** Draws the rows on screen again, all of them or those of one card. */
+function redraw(id = null) {
+    for (const old of document.querySelectorAll(`.${MODULE_ID}-card${id ? `[data-card="${id}"]` : ''}`)) {
+        const card = game.messages.get(old.dataset.card);
+        if (card) old.replaceWith(followUp(card));
+        else old.remove();
+    }
+}
+
+Hooks.on('dnd5e.renderChatMessage', (card, html) => {
+    if (!setting('cards') || !card.isOwner || !card.isContentVisible) return;
+    // An area can be removed from the spell's card and from its damage, not from each saving throw.
+    const spell = !card.isRoll || card.type === 'damage' || card.flags?.dnd5e?.roll?.type === 'damage';
+    if (!isAttack(card) && !(spell && card.getAssociatedActivity?.()?.target?.template?.type)) return;
+    (html.querySelector('.message-content') ?? html).append(followUp(card));
+});
+
+let drawing = null;
+for (const hook of ['createActiveEffect', 'deleteActiveEffect', 'createRegion', 'updateRegion', 'deleteRegion',
+    'createMeasuredTemplate', 'updateMeasuredTemplate', 'deleteMeasuredTemplate', 'canvasReady']) Hooks.on(hook, () => {
+    drawing ??= setTimeout(() => { drawing = null; redraw(); }, 100);
 });
 
 
@@ -532,6 +785,15 @@ function isInside(token, area) {
         if (area.testPoint ? area.testPoint(point) : area.object?.shape?.contains(point.x - area.x, point.y - area.y)) return true;
     }
     return false;
+}
+
+/** The card of a spell just cast. */
+const cardOfSpell = activity => game.messages.contents.findLast(m => m.isAuthor && !m.isRoll && m.getAssociatedActivity?.()?.uuid === activity.uuid);
+
+/** Remembers on new areas which card they belong to, for the button that removes them. */
+function linkArea(activity, areas) {
+    const card = areas?.length ? cardOfSpell(activity) : null;
+    if (card) for (const area of areas) area.setFlag(MODULE_ID, 'card', card.id);
 }
 
 /** Targets everyone in a new area, less those the caster keeps safe. */
@@ -604,8 +866,7 @@ async function hitArea(activity, areas) {
     }
 
     // The spell's card was written before the area was placed. Its damage button goes by it.
-    const card = game.messages.contents.findLast(m => m.isAuthor && m.getAssociatedActivity?.()?.uuid === activity.uuid
-        && !m.isRoll);
+    const card = cardOfSpell(activity);
     if (!card) return;
     const data = { system: card.system?.targets ? { targets: [] } : {}, flags: { dnd5e: { targets: [] } } };
     updateMessage(data, ids.filter(id => !safe.includes(id)).map(id => canvas.tokens.get(id)).filter(Boolean));
@@ -616,8 +877,15 @@ async function hitArea(activity, areas) {
 }
 
 // dnd5e 6 with Foundry 14, and the name of the same moment before that.
-Hooks.on('dnd5e.postCreateMeasuredTemplate', (activity, areas) => { hitArea(activity, areas); });
-Hooks.on('dnd5e.createActivityTemplate', (activity, areas) => { hitArea(activity, areas?.map(area => area.document ?? area)); });
+Hooks.on('dnd5e.postCreateMeasuredTemplate', (activity, areas) => {
+    linkArea(activity, areas);
+    hitArea(activity, areas);
+});
+Hooks.on('dnd5e.createActivityTemplate', (activity, areas) => {
+    const documents = areas?.map(area => area.document ?? area);
+    linkArea(activity, documents);
+    hitArea(activity, documents);
+});
 
 
 // ── Keeping up with the map ──────────────────────────────────────────────────────────────────────
@@ -637,7 +905,9 @@ Hooks.once('init', () => {
     });
     add('strict', 'world', false);
     add('effects', 'world', true);
+    add('statuses', 'world', true);
     add('enabled', 'user', true);
+    add('cards', 'user', true);
     add('always', 'user', true);
     add('areas', 'user', true);
 });
