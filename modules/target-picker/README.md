@@ -36,8 +36,10 @@ An attack that hits gets its own buttons in the chat, so nobody has to scroll up
 This works for players too, as long as a GM is online. The GM can turn that off with *Players may give
 statuses*. Exhaustion isn't in the list, because it counts in levels.
 
-If D&D 5e is set to keep hits and misses from players (*Attack Result Visibility*, the default), they get
-the buttons below misses as well. Otherwise the buttons would give the result away.
+With this module on, players see hits, misses and the target's armour class on attack cards by default. D&D 5e
+hides them otherwise. To change it, open the system's visibility settings and pick another *Attack Result
+Visibility*: *Show only results* keeps the armour class secret. With *Hide all*, players get the buttons below
+misses as well, because the buttons would give the result away.
 
 ## Areas
 
@@ -59,8 +61,8 @@ spells with several effects to choose from, like Guidance with one for each skil
 
 ## Good to know
 
-- Players only see tokens they can see on the map, and names they could read there. Armour class is
-  never shown. An area doesn't tell players about hidden creatures in it either, so the GM checks those.
+- Players only see tokens they can see on the map, and names they could read there. The list
+  never shows armour class. An area doesn't tell players about hidden creatures in it either, so the GM checks those.
 - Walls don't protect anyone from an area here. Check that yourself.
 - Magic Missile: pick each creature once. Several darts at one target count as one on the card.
 - Careful Spell doesn't take the sorcery point off, and under the 2014 rules the ones kept safe still take half damage.

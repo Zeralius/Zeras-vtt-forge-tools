@@ -898,6 +898,16 @@ const refresh = () => {
 for (const hook of ['updateToken', 'createToken', 'deleteToken', 'sightRefresh', 'canvasReady']) Hooks.on(hook, refresh);
 Hooks.on('targetToken', user => { if (user === game.user) refresh(); });
 
+// dnd5e keeps hits and misses from players unless told otherwise, and then nobody but the GM knows
+// whose damage to roll. This only changes what counts as unset: a choice the GM saved stays.
+Hooks.once('setup', () => {
+    const visibility = game.settings.settings.get('dnd5e.attackRollVisibility');
+    if (!visibility) return;
+    visibility.default = 'all';
+    // dnd5e's cards read a copy it made before.
+    if (globalThis.dnd5e?.settings) dnd5e.settings.attackRollVisibility = game.settings.get('dnd5e', 'attackRollVisibility');
+});
+
 Hooks.once('init', () => {
     const { BooleanField } = foundry.data.fields;
     const add = (key, scope, initial) => game.settings.register(MODULE_ID, key, {
