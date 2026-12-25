@@ -23,6 +23,19 @@ hides them otherwise. *Players see hits and misses* turns this off. For more cho
 Visibility*: *Show only results* keeps the armour class secret. With *Hide all*, players get the buttons below
 misses as well, because the buttons would give the result away.
 
+## Below a spell with a saving throw
+
+Fireball, Bane and the like list their targets, each with **Passed** and **Failed**:
+
+- A save rolled in Foundry fills itself in. For real dice, click what the player calls out. Click again to
+  take it back. The die in the row rolls that creature's save.
+- **Roll the rest** rolls for every creature of the GM's that hasn't saved yet.
+- D&D 5e halves the damage for everyone who passed, whichever way it was entered (D&D 5e 6 and newer).
+- The spell's **effects** and **Status** go to exactly those who failed. If somebody fails later, click again.
+
+Players get only the rows of their own creatures. Everyone else's results follow D&D 5e's setting for who sees
+difficulty classes. The list needs targets: pick them before casting, or use [Target Picker](../target-picker).
+
 ## Remove area
 
 The card of a spell with an area, and its damage, get a button that takes the marking off the map again.

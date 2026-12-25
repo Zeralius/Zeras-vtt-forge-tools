@@ -10,3 +10,8 @@
 .hit-buttons-card button img { flex: none; width: 16px; height: 16px; border: none; object-fit: contain; }
 .message .hit-buttons-card button[aria-pressed="true"] { background: #7a3410; border-color: #ff9d57; color: #ffffff; }
 .hit-buttons-card button[aria-pressed="true"]:disabled { opacity: 0.6; }
+.hit-buttons-card .saves { display: grid; gap: 3px; }
+.hit-buttons-card .save { display: flex; align-items: center; gap: 4px; }
+.hit-buttons-card .save .who { flex: 1; min-width: 0; overflow: hidden; font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.message .hit-buttons-card .save button { flex: none; padding: 0 6px; }
+.message .hit-buttons-card .save .success[aria-pressed="true"] { background: #1d4f7c; border-color: #7cc0ff; }

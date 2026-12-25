@@ -1,6 +1,6 @@
 {
   "HITB.Setting.enabled": "Knöpfe unter Angriffen und Zaubern",
-  "HITB.Setting.enabledHint": "Unter jedem deiner Treffer im Chat stehen Knöpfe, mit denen du den Schaden würfelst und dem Ziel einen Effekt oder Zustand gibst. Bei Zaubern mit Bereich entfernt ein Knopf den Bereich von der Karte.",
+  "HITB.Setting.enabledHint": "Unter jedem deiner Treffer im Chat stehen Knöpfe, mit denen du den Schaden würfelst und dem Ziel einen Effekt oder Zustand gibst. Zauber mit Rettungswurf zeigen, wer ihn geschafft hat und wer nicht. Bei Zaubern mit Bereich entfernt ein Knopf den Bereich von der Karte.",
   "HITB.Damage": "Schaden",
   "HITB.CriticalDamage": "Kritischer Schaden",
   "HITB.DamageDone": "Schon gewürfelt. Klicke, um noch einmal zu würfeln.",
@@ -8,8 +8,12 @@
   "HITB.Already": "{name}: schon da, nicht von diesem Angriff",
   "HITB.NoGM": "Nichts geändert: Dafür muss eine Spielleitung online sein.",
   "HITB.Setting.statuses": "Spieler dürfen Zustände geben",
-  "HITB.Setting.statusesHint": "Spieler können allen, die sie treffen, direkt am Angriff im Chat Zustände und die Effekte des Zaubers geben. Ohne diese Einstellung kann das nur die Spielleitung. Eine Spielleitung muss online sein.",
+  "HITB.Setting.statusesHint": "Spieler können allen, die sie treffen oder deren Rettungswurf misslingt, direkt im Chat Zustände und die Effekte des Zaubers geben. Ohne diese Einstellung kann das nur die Spielleitung. Eine Spielleitung muss online sein.",
   "HITB.Setting.results": "Spieler sehen Treffer und Fehlschläge",
   "HITB.Setting.resultsHint": "Angriffskarten zeigen Spielern, ob sie treffen, und die Rüstungsklasse des Ziels. Was du in den Sichtbarkeitseinstellungen von D&D 5e gespeichert hast, geht vor. Gilt für Karten, die ab jetzt gezeichnet werden.",
-  "HITB.RemoveArea": "Bereich entfernen"
+  "HITB.RemoveArea": "Bereich entfernen",
+  "HITB.Passed": "Geschafft",
+  "HITB.Failed": "Misslungen",
+  "HITB.RollSave": "Rettungswurf für {name} würfeln",
+  "HITB.RollRest": "Rest würfeln ({count})"
 }

@@ -1,7 +1,7 @@
 {
   "id": "hit-buttons",
   "title": "Hit Buttons",
-  "description": "Damage, effects and conditions right below each hit in the D&D 5e chat, and a button that removes a spell's area from the map.",
+  "description": "Damage, effects and conditions right below each hit in the D&D 5e chat, a list of who passed a saving throw that takes real dice too, and a button that removes a spell's area from the map.",
   "authors": [
     {
       "name": "Zeralius"
