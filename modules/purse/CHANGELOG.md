@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.2.0
 
 - Understands "1 gold and 5 silver" and "3 gold pieces", in German too.
 - "Not enough" is readable on every background now: bold with a sign, no longer dark red.

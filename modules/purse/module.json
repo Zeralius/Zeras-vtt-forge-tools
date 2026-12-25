@@ -7,7 +7,7 @@
       "name": "Zeralius"
     }
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -41,5 +41,5 @@
   ],
   "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
   "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/purse/module.json",
-  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/purse-v0.1.0/purse.zip"
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/purse-v0.2.0/purse.zip"
 }
