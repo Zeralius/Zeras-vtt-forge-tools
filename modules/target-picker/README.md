@@ -20,26 +20,8 @@ Your pick is a normal Foundry target, so chat cards and animation modules work w
 ## Several beams
 
 Eldritch Blast and Scorching Ray ask *Attack 1 of 4*, *Attack 2 of 4* and so on, each with its own
-target. Close the dialog to stop; the *Attack* button on the card goes on from there, also after a reload. Then roll the
-damage right below each hit.
-
-## Below each hit
-
-An attack that hits gets its own buttons in the chat, so nobody has to scroll up to the spell:
-
-- **Damage** rolls for this attack and this target, as critical damage after a critical hit. A tick
-  shows that it's done.
-- **The spell's effects**, like the slowing one of Ray of Frost, go onto the target with a click.
-- **Status** opens the conditions, from Blinded to Unconscious. Click one to give it to the target,
-  click again to take it off. What the target already had from elsewhere stays.
-
-This works for players too, as long as a GM is online. The GM can turn that off with *Players may give
-statuses*. Exhaustion isn't in the list, because it counts in levels.
-
-With this module on, players see hits, misses and the target's armour class on attack cards by default. D&D 5e
-hides them otherwise. *Players see hits and misses* turns this off. For more choices, open the system's visibility settings and pick another *Attack Result
-Visibility*: *Show only results* keeps the armour class secret. With *Hide all*, players get the buttons below
-misses as well, because the buttons would give the result away.
+target. Close the dialog to stop; the *Attack* button on the card goes on from there, also after a reload. The
+damage window then asks which attack it is for.
 
 ## Areas
 
@@ -50,8 +32,6 @@ they neither save nor take damage. Without such a feature your friends are hit, 
 
 Healing areas like Mass Cure Wounds, and spells that let you choose, open the window too. Enemies start
 out left out of a healing.
-
-**Remove area**, on the spell's card and below its damage, takes the marking off the map again.
 
 ## Buffs
 
@@ -68,6 +48,7 @@ spells with several effects to choose from, like Guidance with one for each skil
 
 ## Good to know
 
+- [Hit Buttons](../hit-buttons) goes with this: damage, effects and conditions right below each hit in the chat.
 - Players only see tokens they can see on the map, and names they could read there. The list
   never shows armour class. An area doesn't tell players about hidden creatures in it either, so the GM checks those.
 - Walls don't protect anyone from an area here. Check that yourself.

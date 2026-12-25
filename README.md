@@ -23,6 +23,7 @@ with a specific system say so.
 | [Situational Buttons](modules/situational-buttons) | `situational-buttons` | D&D 5e | 0.1.0 |
 | [Hover Notes](modules/hover-notes) | `hover-notes` | Any | 0.1.0 |
 | [Target Picker](modules/target-picker) | `target-picker` | D&D 5e | 0.1.0 |
+| [Hit Buttons](modules/hit-buttons) | `hit-buttons` | D&D 5e | 0.1.0 |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
@@ -71,6 +72,9 @@ reminders in journals, items and character sheets.
 beam of Eldritch Blast gets its own target, Fireball targets everyone in its area but the friends you keep safe, and Bless
 goes straight onto whoever you pick.
 
+**Hit Buttons** puts the damage button right below each hit in the chat, next to the spell's effects and conditions for
+the target. A second button takes a spell's area off the map again.
+
 ---
 
 ## Installing
@@ -115,6 +119,7 @@ Each module has its own manifest URL:
 | Situational Buttons | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/situational-buttons/module.json` |
 | Hover Notes | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/hover-notes/module.json` |
 | Target Picker | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/target-picker/module.json` |
+| Hit Buttons | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/hit-buttons/module.json` |
 
 Or grab a zip from the [releases page](https://github.com/Zeralius/Zeras-vtt-forge-tools/releases)
 and drop the extracted folder into `Data/modules/`.

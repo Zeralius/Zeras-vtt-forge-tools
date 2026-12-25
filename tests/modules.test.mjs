@@ -17,6 +17,7 @@ const wheel = await loadModule('macro-folder-wheel');
 const situational = await loadModule('situational-buttons');
 const hover = await loadModule('hover-notes');
 const picker = await loadModule('target-picker');
+const hits = await loadModule('hit-buttons');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -893,6 +894,8 @@ test('target-picker: the same spell twice is noticed, two spells are not', () =>
     assert.equal(picker.isTwin(bless, { ...bless, name: 'Bane' }), false);
     assert.equal(picker.isTwin(bless, { ...bless, changes: [{ key: 'a', value: '1d6' }] }), false);
     assert.equal(picker.isTwin({ name: 'Mark', changes: [] }, { name: 'Mark', changes: [] }), false, 'two rangers, two marks');
+    // Both modules put effects on people, and neither needs the other, so both have this.
+    for (const name of ['isTwin', 'spellKey']) assert.equal(String(hits[name]), String(picker[name]), name);
     assert.equal(picker.spellKey('shield-of-faith'), 'shieldOfFaith');
     for (const key of ['bless', 'hunters-mark', 'faerie-fire', 'bestow-curse']) assert.ok(picker.spellKey(key) in glance.SPELLS, key);
 });
@@ -1053,19 +1056,19 @@ test('target-picker: damage goes to the next attack without any, natural 1s last
     assert.equal(picker.nextShot([{ done: true }]), -1);
 });
 
-test('target-picker: who an attack hit, and when damage is offered', () => {
+test('hit-buttons: who an attack hit, and when damage is offered', () => {
     const [low, high, covered] = [{ ac: 12 }, { ac: 18 }, { ac: null }];
-    assert.deepEqual(picker.whoIsHit([low, high, covered], { total: 16 }), [low]);
-    assert.deepEqual(picker.whoIsHit([high], { total: 18 }), [high], 'meeting it is enough');
-    assert.deepEqual(picker.whoIsHit([high, covered], { total: 11, critical: true }), [high]);
-    assert.deepEqual(picker.whoIsHit([low], { total: 14, fumble: true }), []);
-    assert.equal(picker.offersDamage([low], { total: 16 }), true);
-    assert.equal(picker.offersDamage([high], { total: 16 }), false);
-    assert.equal(picker.offersDamage([high], { total: 16 }, false), true, 'no button would tell the player it missed');
-    assert.equal(picker.offersDamage([high], { total: 9, fumble: true }, false), false, 'everyone sees a natural 1');
-    assert.equal(picker.offersDamage([], { total: 5 }), true);
+    assert.deepEqual(hits.whoIsHit([low, high, covered], { total: 16 }), [low]);
+    assert.deepEqual(hits.whoIsHit([high], { total: 18 }), [high], 'meeting it is enough');
+    assert.deepEqual(hits.whoIsHit([high, covered], { total: 11, critical: true }), [high]);
+    assert.deepEqual(hits.whoIsHit([low], { total: 14, fumble: true }), []);
+    assert.equal(hits.offersDamage([low], { total: 16 }), true);
+    assert.equal(hits.offersDamage([high], { total: 16 }), false);
+    assert.equal(hits.offersDamage([high], { total: 16 }, false), true, 'no button would tell the player it missed');
+    assert.equal(hits.offersDamage([high], { total: 9, fumble: true }, false), false, 'everyone sees a natural 1');
+    assert.equal(hits.offersDamage([], { total: 5 }), true);
 });
 
-test('target-picker: conditions without levels and without what is none by the rules', () => {
-    assert.deepEqual(picker.plainConditions({ prone: {}, burning: { pseudo: true }, exhaustion: { levels: 6 }, stunned: {} }), ['prone', 'stunned']);
+test('hit-buttons: conditions without levels and without what is none by the rules', () => {
+    assert.deepEqual(hits.plainConditions({ prone: {}, burning: { pseudo: true }, exhaustion: { levels: 6 }, stunned: {} }), ['prone', 'stunned']);
 });

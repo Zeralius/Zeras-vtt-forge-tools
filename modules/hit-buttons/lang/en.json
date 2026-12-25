@@ -1,0 +1,15 @@
+{
+  "HITB.Setting.enabled": "Buttons below attacks and spells",
+  "HITB.Setting.enabledHint": "In the chat, your attacks that hit get buttons to roll their damage and to give the target an effect or a condition. Spells with an area get one to remove it from the map.",
+  "HITB.Damage": "Damage",
+  "HITB.CriticalDamage": "Critical damage",
+  "HITB.DamageDone": "Already rolled. Click to roll it again.",
+  "HITB.Status": "Status",
+  "HITB.Already": "{name}: already there, not from this attack",
+  "HITB.NoGM": "Nothing changed: this needs a GM online.",
+  "HITB.Setting.statuses": "Players may give statuses",
+  "HITB.Setting.statusesHint": "Players can give conditions and a spell's effects to whoever they hit, right from the attack in the chat. Without this only the GM can. A GM has to be online.",
+  "HITB.Setting.results": "Players see hits and misses",
+  "HITB.Setting.resultsHint": "Attack cards show players whether they hit, and the target's armour class. A choice you saved in D&D 5e's visibility settings goes first. Counts for cards drawn from now on.",
+  "HITB.RemoveArea": "Remove area"
+}

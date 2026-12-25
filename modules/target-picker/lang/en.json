@@ -38,18 +38,5 @@
   "TPICK.Shelter": "{feature} keeps safe",
   "TPICK.Choice": "Who is affected?",
   "TPICK.Setting.effects": "Put buffs on their targets",
-  "TPICK.Setting.effectsHint": "Bless and other spells that need no save put their effect on the chosen targets right away, and D&D 5e adds it to their rolls. What players cast goes onto their own side only. A GM has to be online.",
-  "TPICK.Damage": "Damage",
-  "TPICK.CriticalDamage": "Critical damage",
-  "TPICK.DamageDone": "Already rolled. Click to roll it again.",
-  "TPICK.Status": "Status",
-  "TPICK.Already": "{name}: already there, not from this attack",
-  "TPICK.NoGM": "Nothing changed: this needs a GM online.",
-  "TPICK.Setting.cards": "Buttons below attacks and spells",
-  "TPICK.Setting.cardsHint": "In the chat, your attacks that hit get buttons to roll their damage and to give the target an effect or a condition. Spells with an area get one to remove it from the map.",
-  "TPICK.Setting.statuses": "Players may give statuses",
-  "TPICK.Setting.statusesHint": "Players can give conditions and a spell's effects to whoever they hit, right from the attack in the chat. Without this only the GM can. A GM has to be online.",
-  "TPICK.Setting.results": "Players see hits and misses",
-  "TPICK.Setting.resultsHint": "Attack cards show players whether they hit, and the target's armour class. A choice you saved in D&D 5e's visibility settings goes first. Counts for cards drawn from now on.",
-  "TPICK.RemoveArea": "Remove area"
+  "TPICK.Setting.effectsHint": "Bless and other spells that need no save put their effect on the chosen targets right away, and D&D 5e adds it to their rolls. What players cast goes onto their own side only. A GM has to be online."
 }
