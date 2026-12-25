@@ -7,7 +7,7 @@
       "name": "Zeralius"
     }
   ],
-  "version": "0.2.0",
+  "version": "0.3.0",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -32,5 +32,5 @@
   ],
   "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
   "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/dice-ledger/module.json",
-  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/dice-ledger-v0.2.0/dice-ledger.zip"
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/dice-ledger-v0.3.0/dice-ledger.zip"
 }

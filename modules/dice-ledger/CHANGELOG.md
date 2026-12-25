@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.3.0
 
 - **Export and import**, for the GM: keep the whole ledger as a file, or take it into another world. Importing asks once
   who is who, and the same file twice adds nothing. There is also a table for a spreadsheet.
