@@ -2,6 +2,14 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
+## Unreleased
+
+- **Still on**, a new list for the GM: every condition and effect that is still on anyone, for the party, this
+  scene or the whole world. Tick and remove. It opens after a fight if something is left; a setting turns that off.
+- **Who it comes from.** A spell's effect names its caster, and for conditions you can type it in, so
+  everyone knows whom the ranger is frightened of.
+- Hovering a condition's name says in one plain sentence what it means.
+
 ## 0.2.0
 
 - **Rounds and repeat saves go onto one condition only.** They used to stay set, so the next

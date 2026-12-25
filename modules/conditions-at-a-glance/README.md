@@ -30,6 +30,18 @@ Select a token and click the **list button** on its token HUD. The window shows:
 Players can open it for creatures they own. It works with the keyboard alone, and you can give it a
 key under *Configure Controls*.
 
+**From** says who causes it, like whom a creature is frightened of. Effects of a spell or an attack know that
+themselves. Hover a condition's name for one plain sentence on what it means.
+
+## Still on
+
+For the GM: a button in the actor sidebar lists every condition and effect that is still on anyone, with the
+time left. Switch between the *Party*, *This scene* and *Everywhere*, tick what should go, and remove it. Nothing is
+ticked beforehand and nothing is removed by itself. What belongs to a creature's own traits and items isn't
+listed, and neither are the dead.
+
+After a fight the list opens if anyone still standing has something left. *Tidy up after a fight* turns that off.
+
 ## In combat
 
 - **Turn cards.** At the start of each creature's turn a chat card lists what its conditions
@@ -67,12 +79,14 @@ dnd5e's own condition pages.
 | Who sees the reminders | The GM and the creature's owners | Who gets the turn cards and the tracker hints: only the GM, the GM and the owners, or everyone. Hidden creatures go to the GM only. |
 | Turn cards | on | The card at the start of each turn. Repeat saves are asked for even when it's off. |
 | Hints in the combat tracker | on | The icon with the conditions on hover. |
+| Tidy up after a fight | on | When a fight ends, *Still on* opens for the GM if anyone has something left. |
 
 ## API
 
 ```js
 const glance = game.modules.get('conditions-at-a-glance').api;
 glance.open(actor);          // the window; without an actor, for the selected token
+glance.openStillOn();        // the list of what is still on anyone (GM)
 glance.describe(actor);      // [{ name, text, save }] for each effect
 ```
 

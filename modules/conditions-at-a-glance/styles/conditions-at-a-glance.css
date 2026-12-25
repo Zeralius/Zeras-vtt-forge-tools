@@ -48,3 +48,15 @@
 /* Combat tracker */
 .conditions-at-a-glance-tracker { margin-left: 0.35em; font-size: 0.8em; opacity: 0.8; cursor: help; }
 .conditions-at-a-glance-tracker:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Still on */
+.conditions-at-a-glance-body .options input[name="by"] { width: 9rem; }
+.conditions-at-a-glance-body .scopes { display: flex; flex-wrap: wrap; gap: 4px; }
+.conditions-at-a-glance-body .scopes button { flex: 1 1 auto; width: auto; }
+.conditions-at-a-glance-body .scopes button[aria-pressed="true"] { outline: 2px solid var(--color-warm-2, #ff6400); outline-offset: -2px; font-weight: bold; }
+.conditions-at-a-glance-body .creature h4 { opacity: 1; font-weight: bold; }
+.conditions-at-a-glance-body .left { display: flex; align-items: center; gap: 0.4rem; padding: 2px 0; }
+.conditions-at-a-glance-body .left input { flex: none; margin: 0; }
+.conditions-at-a-glance-body .left img { flex: none; width: 24px; height: 24px; border: none; }
+.conditions-at-a-glance-body .left .meta { margin-left: auto; text-align: right; }
+.conditions-at-a-glance-body .bottom { position: sticky; bottom: -0.5rem; display: flex; gap: 4px; margin-top: 0.6rem; }

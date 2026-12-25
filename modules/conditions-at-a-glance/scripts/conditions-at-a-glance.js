@@ -9,6 +9,7 @@ const MODULE_ID = 'conditions-at-a-glance';
 // What we store: nothing of our own but flags on the effects themselves.
 //   flags[MODULE_ID].key   one of SPELLS, for effects this module made from a spell
 //   flags[MODULE_ID].rule  the GM's own words for an effect, replacing ours
+//   flags[MODULE_ID].by    who it comes from, typed in by hand; a spell's own effect knows its caster
 //   flags[MODULE_ID].save  { ability, dc, when: 'start' | 'end' }, a repeat save that ends it
 
 
@@ -263,6 +264,21 @@ export function recentCards(keys, round) {
     return [...new Set(keys)].filter(key => Number.parseInt(key) >= round - 1);
 }
 
+/**
+ * Whether an effect is something a creature picked up and may have forgotten, not part of who it is.
+ * Traits and items have effects too, without an end, a condition or a caster.
+ */
+export function isLeftover({ statuses = [], temporary = false, ours = false, origin = null, actorUuid = '' }) {
+    if (statuses.length || temporary || ours) return true;
+    return Boolean(origin) && origin !== actorUuid && !origin.startsWith(`${actorUuid}.`);
+}
+
+/** The list for the whole world, cut down to one part of it. Entries know { party, here, fought }. */
+export function inScope(entries, scope) {
+    const part = { party: 'party', scene: 'here', fight: 'fought' }[scope];
+    return part ? entries.filter(entry => entry[part]) : entries;
+}
+
 /** Dice in a bonus as the language writes them: "+1d4" is "+1W4" in German. */
 export function diceText(value, letter = 'd') {
     return String(value).replace(/(\d*)d(?=\d)/gi, `$1${letter}`);
@@ -330,6 +346,28 @@ function remainingLabel(effect) {
 }
 
 /**
+ * Who an effect comes from: what the GM typed in, or the creature whose spell or attack it is. Not
+ * said when it's the creature itself, and players don't learn of a creature hidden from them.
+ */
+function giverOf(effect, { all = game.user.isGM } = {}) {
+    const typed = effect.flags?.[MODULE_ID]?.by;
+    if (typed) return typed;
+    const source = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : null;
+    const giver = source?.documentName === 'Actor' ? source : source?.actor ?? (source?.parent?.documentName === 'Actor' ? source.parent : source?.parent?.actor);
+    if (!giver?.uuid || giver.uuid === actorOf(effect)?.uuid) return '';
+    const tokens = giver.token ? [giver.token] : giver.getActiveTokens?.(false, true) ?? [];
+    if (!all && tokens.length && tokens.every(token => token.hidden)) return '';
+    return tokens[0]?.name ?? giver.prototypeToken?.name ?? giver.name;
+}
+
+/** Time left and who it's from, for behind an effect's name. */
+const metaText = ({ remaining, by }) => [remaining, by ? t('CAG.By', { name: by }) : ''].filter(Boolean).join(' · ');
+
+/** What a condition means in one plain sentence, for people new to the rules. */
+const plainText = statuses => statuses.filter(id => CONDITIONS.includes(id)).map(id => t(`CAG.Plain.${id}`)).join(' ');
+const plainHint = text => (text ? ` data-tooltip-text="${esc(text)}" aria-description="${esc(text)}"` : '');
+
+/**
  * The effects worth telling the table about: conditions and anything with a duration, plus every
  * one of ours and an AC adjustment made with HP & AC in Bar, which has no end of its own and is
  * easily forgotten. Effects that are switched off, suppressed or expired are left out.
@@ -350,7 +388,7 @@ function relevantEffects(actor) {
 }
 
 /** A creature's effects with what they do, ready to show. */
-function summaryFor(actor) {
+function summaryFor(actor, { all = game.user.isGM } = {}) {
     const reduction = CONFIG.DND5E?.conditionTypes?.exhaustion?.reduction;
     const effects = relevantEffects(actor).map(effect => ({
         id: effect.id,
@@ -361,6 +399,7 @@ function summaryFor(actor) {
         changes: effect.changes ?? effect.system?.changes ?? [],
         flags: effect.flags?.[MODULE_ID] ?? {},
         remaining: remainingLabel(effect),
+        by: giverOf(effect, { all }),
         own: effect.parent === actor
     }));
     return summarize(effects, {
@@ -402,7 +441,7 @@ function durationData(rounds) {
 }
 
 /** Repeat save and duration from the window's options, as an update to an effect. */
-function optionsUpdate({ rounds, save }) {
+function optionsUpdate({ rounds, save, by }) {
     const update = {};
     if (rounds) {
         for (const [k, v] of Object.entries(durationData(rounds))) update[`duration.${k}`] = v;
@@ -417,6 +456,7 @@ function optionsUpdate({ rounds, save }) {
         }
     }
     if (save) update[`flags.${MODULE_ID}.save`] = save;
+    if (by) update[`flags.${MODULE_ID}.by`] = by;
     return update;
 }
 
@@ -446,7 +486,7 @@ async function addCondition(actor, status, options) {
     const existing = conditionEffect(actor, status);
     if (existing && status !== 'exhaustion') {
         // Clicking a condition the creature already has takes it off, like the token HUD.
-        if (!options.rounds && !options.save) return existing.delete();
+        if (!options.rounds && !options.save && !options.by) return existing.delete();
         return existing.update(optionsUpdate(options));
     }
     const created = await actor.toggleStatusEffect(status, { active: true });
@@ -454,6 +494,21 @@ async function addCondition(actor, status, options) {
     const update = optionsUpdate(options);
     if (effect && !foundry.utils.isEmpty(update)) await effect.update(update);
 }
+
+async function changeExhaustion(actor, delta) {
+    const level = Number(actor.system?.attributes?.exhaustion) || 0;
+    const target = Math.max(0, Math.min(6, level + delta));
+    if (target === level) return;
+    // dnd5e 6 keeps the level on the exhaustion effect and takes changes through
+    // toggleStatusEffect; before that, the actor's own field was the place.
+    if (foundry.utils.isNewerVersion(game.system.version, '5.99')) {
+        return actor.toggleStatusEffect('exhaustion', { levels: target - level });
+    }
+    return actor.update({ 'system.attributes.exhaustion': target });
+}
+
+/** Removes an effect; exhaustion has levels to take off instead. */
+const takeOff = (actor, effect) => (effect.statuses?.has('exhaustion') ? changeExhaustion(actor, -6) : effect.delete());
 
 /** The effect that is this spell already, ours or the spell's own, so it never counts twice. */
 function spellEffect(actor, key) {
@@ -469,14 +524,14 @@ async function addSpell(actor, key, options) {
     const existing = spellEffect(actor, key);
     if (existing) {
         // The same spell doesn't stack: like a condition, a second click takes it off or changes it.
-        if (!options.rounds && !save) return existing.delete();
-        return existing.update(optionsUpdate({ rounds: options.rounds, save }));
+        if (!options.rounds && !save && !options.by) return existing.delete();
+        return existing.update(optionsUpdate({ rounds: options.rounds, save, by: options.by }));
     }
     const rounds = options.rounds || spell.rounds;
     const data = {
         name: t(`CAG.Spell.${key}.Name`),
         img: spell.img,
-        flags: { [MODULE_ID]: { key, ...(save ? { save } : {}) } },
+        flags: { [MODULE_ID]: { key, ...(save ? { save } : {}), ...(options.by ? { by: options.by } : {}) } },
         ...changesData((legacy && spell.legacyChanges) || spell.changes),
         ...showIconData()
     };
@@ -498,7 +553,7 @@ async function addCustom(actor, options) {
     const data = {
         name: result.name,
         img: 'icons/svg/aura.svg',
-        flags: { [MODULE_ID]: { ...(result.rule ? { rule: result.rule } : {}), ...(options.save ? { save: options.save } : {}) } },
+        flags: { [MODULE_ID]: { ...(result.rule ? { rule: result.rule } : {}), ...(options.save ? { save: options.save } : {}), ...(options.by ? { by: options.by } : {}) } },
         ...showIconData()
     };
     if (options.rounds) data.duration = durationData(options.rounds);
@@ -582,7 +637,7 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
     }
 
     // What the GM set for the next thing they add; kept while the window is open.
-    add = { rounds: '', ability: '', dc: '', when: 'end' };
+    add = { rounds: '', ability: '', dc: '', when: 'end', by: '' };
 
     /** The window's options as the add functions want them, or null after a warning. */
     addOptions() {
@@ -593,7 +648,7 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
             save = validSave({ ability: this.add.ability, dc, when: this.add.when });
             if (!save) { ui.notifications.warn(t('CAG.NeedDC')); return null; }
         }
-        return { rounds, save, dc };
+        return { rounds, save, dc, by: this.add.by.trim() };
     }
 
     /** Runs one add after the other. `what` names it: a double click on the same one counts once. */
@@ -604,7 +659,7 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
         // Rounds and a save belong to the one thing they were set for. Left in place, they went
         // onto the next condition too, and kept a click from taking one off.
         const set = this.add;
-        const cleared = this.add = { rounds: '', ability: '', dc: '', when: 'end' };
+        const cleared = this.add = { rounds: '', ability: '', dc: '', when: 'end', by: '' };
         this.#pending.add(what);
         this.#chain = this.#chain.then(async () => {
             try {
@@ -626,22 +681,10 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
 
     async removeEffect(uuid) {
         const effect = fromUuidSync(uuid);
-        if (!effect) return;
-        if (effect.statuses?.has('exhaustion')) return this.changeExhaustion(-6);
-        return effect.delete();
+        return effect && takeOff(this.actor, effect);
     }
 
-    async changeExhaustion(delta) {
-        const level = Number(this.actor.system?.attributes?.exhaustion) || 0;
-        const target = Math.max(0, Math.min(6, level + delta));
-        if (target === level) return;
-        // dnd5e 6 keeps the level on the exhaustion effect and takes changes through
-        // toggleStatusEffect; before that, the actor's own field was the place.
-        if (foundry.utils.isNewerVersion(game.system.version, '5.99')) {
-            return this.actor.toggleStatusEffect('exhaustion', { levels: target - level });
-        }
-        return this.actor.update({ 'system.attributes.exhaustion': target });
-    }
+    changeExhaustion(delta) { return changeExhaustion(this.actor, delta); }
 
     async _prepareContext() {
         return { entries: summaryFor(this.actor) };
@@ -653,7 +696,7 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
 
         const rows = entries.map(e => {
             const isExhaustion = e.statuses.includes('exhaustion');
-            const meta = [e.remaining, e.save ? saveText(e.save) : ''].filter(Boolean).join(' · ');
+            const meta = [metaText(e), e.save ? saveText(e.save) : ''].filter(Boolean).join(' · ');
             const rule = e.lines.length ? linesText(e.lines) : t(e.covered ? 'CAG.Covered' : 'CAG.NoRule');
             const buttons = [
                 isExhaustion ? `<button type="button" data-action="exhaustion" data-delta="-1" data-tooltip aria-label="${esc(t('CAG.ExhaustionDown'))}"><i class="fa-solid fa-minus"></i></button>
@@ -664,7 +707,7 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
             return `<li class="row">
                 <img src="${esc(e.img)}" alt="">
                 <div class="text">
-                    <div class="name">${esc(e.name)}${meta ? ` <span class="meta">${esc(meta)}</span>` : ''}</div>
+                    <div class="name"><span${plainHint(plainText(e.statuses))}>${esc(e.name)}</span>${meta ? ` <span class="meta">${esc(meta)}</span>` : ''}</div>
                     <div class="rule${e.lines.length ? '' : ' none'}">${esc(rule)}</div>
                 </div>
                 <div class="buttons">${buttons}</div>
@@ -675,15 +718,19 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
             .filter(id => !NOT_ADDABLE.has(id) && CONFIG.statusEffects?.[id])
             .map(id => {
                 const status = CONFIG.statusEffects[id];
-                return `<button type="button" class="pick${(id === 'exhaustion' ? entries.some(e => e.statuses.includes(id)) : conditionEffect(this.actor, id)) ? ' active' : ''}" data-action="condition" data-status="${id}">
+                return `<button type="button" class="pick${(id === 'exhaustion' ? entries.some(e => e.statuses.includes(id)) : conditionEffect(this.actor, id)) ? ' active' : ''}" data-action="condition" data-status="${id}"${plainHint(plainText([id]))}>
                     <img src="${esc(status.img)}" alt=""><span>${esc(game.i18n.localize(status.name))}</span></button>`;
             }).join('');
         const spellButtons = Object.entries(SPELLS).map(([key, spell]) =>
-            `<button type="button" class="pick${spellEffect(this.actor, key) ? ' active' : ''}" data-action="spell" data-spell="${key}">
+            `<button type="button" class="pick${spellEffect(this.actor, key) ? ' active' : ''}" data-action="spell" data-spell="${key}"${plainHint(linesText([spellLine(key, legacyRules())]))}>
                 <img src="${esc(spell.img)}" alt=""><span>${esc(t(`CAG.Spell.${key}.Name`))}</span></button>`).join('');
 
         const abilityOptions = [`<option value="">${esc(t('CAG.NoSave'))}</option>`,
             ...ABILITY_IDS.map(id => `<option value="${id}"${this.add.ability === id ? ' selected' : ''}>${esc(abilityLabel(id))}</option>`)].join('');
+
+        const names = [...new Set((canvas?.tokens?.placeables ?? [])
+            .filter(token => token.actor && token.actor !== this.actor && (game.user.isGM || token.isVisible)).map(token => token.document.name))]
+            .sort().map(name => `<option value="${esc(name)}"></option>`).join('');
 
         div.innerHTML = `
             <section class="current">
@@ -708,6 +755,10 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
                             <option value="start"${this.add.when === 'start' ? ' selected' : ''}>${esc(t('CAG.AtStart'))}</option>
                         </select>
                     </label>
+                    <label data-tooltip="${esc(t('CAG.FromTooltip'))}">${esc(t('CAG.From'))}
+                        <input type="text" name="by" list="${this.id}-names" value="${esc(this.add.by)}">
+                        <datalist id="${this.id}-names">${names}</datalist>
+                    </label>
                 </div>
                 <h4>${esc(t('CAG.Conditions'))}</h4>
                 <div class="grid">${conditionButtons}</div>
@@ -728,7 +779,7 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
     }
 
     _onRender() {
-        for (const name of ['rounds', 'ability', 'dc', 'when']) {
+        for (const name of ['rounds', 'ability', 'dc', 'when', 'by']) {
             const input = this.element.querySelector(`[name="${name}"]`);
             input?.addEventListener('input', () => { this.add[name] = input.value; });
         }
@@ -741,6 +792,176 @@ class GlanceWindow extends foundry.applications.api.ApplicationV2 {
 }
 
 
+// ── Still on: what anyone in the world still has ─────────────────────────────────────────────────
+
+/** Everything forgotten effects can sit on: the world's actors, and tokens with effects of their own on any scene. */
+function* everyone() {
+    for (const actor of game.actors) yield { actor, scene: null };
+    for (const scene of game.scenes) for (const token of scene.tokens) {
+        // Asking every token on every scene for its actor would build them all. The copy only knows what differs.
+        const own = token.actorLink ? [] : (token.delta?._source?.effects ?? []).filter(e => !e._tombstone);
+        if (own.length && token.actor) yield { actor: token.actor, scene, token, only: new Set(own.map(e => e._id)) };
+    }
+}
+
+/** What is left on whom. `fighters` are the uuids of actors from a fight that just ended. */
+function leftovers(fighters = new Set()) {
+    const dead = CONFIG.specialStatusEffects?.DEFEATED;
+    const list = [];
+    for (const { actor, scene, token, only } of everyone()) {
+        // Nobody tidies up the conditions of a corpse.
+        if (!actor.effects.size || actor.statuses?.has(dead)) continue;
+        const here = token ? scene === canvas?.scene : Boolean(canvas?.scene?.tokens.some(other => other.actorLink && other.actorId === actor.id));
+        for (const effect of actor.effects) {
+            if (effect.disabled || (only && !only.has(effect.id))) continue;
+            if (!isLeftover({
+                statuses: [...(effect.statuses ?? [])], temporary: effect.isTemporary, origin: effect.origin, actorUuid: actor.uuid,
+                ours: Boolean(effect.flags?.[MODULE_ID] || effect.flags?.['hp-in-bar']?.acAdjustment)
+            })) continue;
+            list.push({ effect, actor, scene, here, party: actor.hasPlayerOwner, fought: fighters.has(actor.uuid), name: token?.name ?? actor.name });
+        }
+    }
+    return list.sort((a, b) => (b.party - a.party) || a.name.localeCompare(b.name) || a.effect.name.localeCompare(b.effect.name));
+}
+
+class StillOnWindow extends foundry.applications.api.ApplicationV2 {
+    static #instance = null;
+
+    static DEFAULT_OPTIONS = {
+        id: `${MODULE_ID}-still-on`,
+        classes: [MODULE_ID],
+        window: { title: 'CAG.Still.Title', icon: 'fa-solid fa-broom', resizable: true },
+        position: { width: 480, height: 'auto' },
+        actions: {
+            scope: function (event, target) { this.scope = target.dataset.scope; this.render(); },
+            all: function () { this.tickAll(); },
+            clear: function () { return this.clear(); }
+        }
+    };
+
+    static open(scope, fighters) {
+        if (!game.user.isGM) return;
+        const app = this.#instance ??= new StillOnWindow();
+        app.fighters = fighters ?? app.fighters;
+        app.scope = scope ?? app.scope;
+        app.render({ force: true });
+    }
+
+    static #later = null;
+    static refresh() {
+        if (!this.#instance?.rendered) return;
+        this.#later ??= foundry.utils.debounce(() => { if (this.#instance?.rendered) this.#instance.render(); }, 150);
+        this.#later();
+    }
+
+    scope = 'party';
+    fighters = new Set();
+    ticked = new Set();
+
+    async _prepareContext() {
+        const all = leftovers(this.fighters);
+        const known = new Set(all.map(({ effect }) => effect.uuid));
+        for (const uuid of this.ticked) if (!known.has(uuid)) this.ticked.delete(uuid);
+        return { all, entries: inScope(all, this.scope) };
+    }
+
+    async _renderHTML({ all, entries }) {
+        const div = document.createElement('div');
+        div.className = `${MODULE_ID}-body`;
+        const scopes = [...(this.fighters.size ? ['fight'] : []), 'party', 'scene', 'world'];
+        const groups = Map.groupBy ? Map.groupBy(entries, e => e.actor.uuid)
+            : entries.reduce((map, e) => map.set(e.actor.uuid, [...(map.get(e.actor.uuid) ?? []), e]), new Map());
+        div.innerHTML = `
+            <div class="scopes">${scopes.map(scope => `<button type="button" data-action="scope" data-scope="${scope}"
+                aria-pressed="${scope === this.scope}">${esc(t(`CAG.Still.${scope}`))} (${inScope(all, scope).length})</button>`).join('')}</div>
+            ${[...groups.values()].map(list => `<section class="creature"><h4>${esc(list[0].name)}${list[0].scene ? ` <span class="meta">${esc(list[0].scene.name)}</span>` : ''}</h4>
+                ${list.map(({ effect }) => `<label class="left">
+                    <input type="checkbox" name="${esc(effect.uuid)}"${this.ticked.has(effect.uuid) ? ' checked' : ''}>
+                    <img src="${esc(effect.img)}" alt=""><span>${esc(effect.name)}</span>
+                    <span class="meta">${esc(metaText({ remaining: effect.duration?.expired ? t('CAG.Still.Expired') : remainingLabel(effect) || t('CAG.Still.NoEnd'), by: giverOf(effect) }))}</span>
+                </label>`).join('')}</section>`).join('') || `<p class="empty">${esc(t('CAG.Still.Nothing'))}</p>`}
+            ${entries.length ? `<div class="bottom">
+                <button type="button" data-action="all">${esc(t('CAG.Still.All'))}</button>
+                <button type="button" data-action="clear"><i class="fa-solid fa-broom" inert></i> <span></span></button>
+            </div>` : ''}`;
+        return div;
+    }
+
+    _replaceHTML(result, content) {
+        const held = holdFocus(content);
+        const { scope } = document.activeElement?.dataset ?? {};
+        const top = content.scrollTop;
+        content.replaceChildren(result);
+        content.scrollTop = top;
+        keepKeysHere(content);
+        if (scope) content.querySelector(`[data-scope="${scope}"]`)?.focus(); else held(content);
+    }
+
+    _onRender() {
+        for (const box of this.element.querySelectorAll('.left input')) box.addEventListener('change', () => {
+            if (box.checked) this.ticked.add(box.name); else this.ticked.delete(box.name);
+            this.count();
+        });
+        this.count();
+    }
+
+    /** Only what is ticked and in sight gets removed. */
+    chosen() {
+        return [...this.element.querySelectorAll('.left input:checked')].map(box => box.name);
+    }
+
+    count() {
+        const button = this.element.querySelector('[data-action="clear"]');
+        if (!button) return;
+        const count = this.chosen().length;
+        button.disabled = !count;
+        button.querySelector('span').textContent = t('CAG.Still.Remove', { count });
+    }
+
+    tickAll() {
+        const boxes = [...this.element.querySelectorAll('.left input')];
+        const on = boxes.some(box => !box.checked);
+        for (const box of boxes) { box.checked = on; if (on) this.ticked.add(box.name); else this.ticked.delete(box.name); }
+        this.count();
+    }
+
+    async clear() {
+        for (const uuid of this.chosen()) {
+            // Ending a concentration ends its spell everywhere, so a later one may be gone by now.
+            const effect = fromUuidSync(uuid, { strict: false });
+            if (effect) await takeOff(actorOf(effect), effect).catch(err => console.warn(`${MODULE_ID} |`, err));
+        }
+    }
+
+    _onClose(options) {
+        super._onClose?.(options);
+        StillOnWindow.#instance = null;
+    }
+}
+
+// After a fight, what those who are still standing have left. dnd5e takes off what ends with it first.
+Hooks.on('deleteCombat', (combat, options, userId) => {
+    if (userId !== game.user.id || !game.user.isGM || !combat.round || !game.settings.get(MODULE_ID, 'afterFight')) return;
+    const fighters = new Set(combat.combatants.filter(c => c.actor && !c.isDefeated).map(c => c.actor.uuid));
+    setTimeout(() => {
+        if (inScope(leftovers(fighters), 'fight').length) StillOnWindow.open('fight', fighters);
+    }, 1500);
+});
+
+Hooks.on('renderActorDirectory', (app, html) => {
+    const root = html instanceof HTMLElement ? html : html?.[0];
+    const place = root?.querySelector('.directory-header .header-actions') ?? root?.querySelector('.header-actions');
+    if (!game.user.isGM || !place || root.querySelector(`.${MODULE_ID}-still`)) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `${MODULE_ID}-still`;
+    button.innerHTML = `<i class="fa-solid fa-broom" inert></i> <span>${esc(t('CAG.Still.Title'))}</span>`;
+    button.dataset.tooltipText = t('CAG.Still.Hint');
+    button.addEventListener('click', () => StillOnWindow.open());
+    place.append(button);
+});
+
+
 // ── Turn cards and repeat saves ──────────────────────────────────────────────────────────────────
 
 /** Results clicked by a player who can't change the card itself, so at least their own card shows it. */
@@ -750,7 +971,8 @@ const localResults = new Map();
 async function postTurnCard(combatant, phase) {
     const actor = combatant?.actor;
     if (!actor || combatant.isDefeated) return false;
-    const entries = summaryFor(actor);
+    // The GM writes the card, but players read it.
+    const entries = summaryFor(actor, { all: combatant.hidden || combatant.token?.hidden || game.settings.get(MODULE_ID, 'audience') === 'gm' });
     const saves = entries.filter(e => e.save?.when === phase && e.own);
     const showRules = phase === 'start' && game.settings.get(MODULE_ID, 'turnCard');
     const described = showRules ? entries.filter(e => e.lines.length) : [];
@@ -764,7 +986,7 @@ async function postTurnCard(combatant, phase) {
         <p class="title">${esc(title)}</p>
         ${described.length ? `<ul class="lines">${described.map(e => `<li>
             <img src="${esc(e.img)}" alt="">
-            <div><strong>${esc(e.name)}</strong>${e.remaining ? ` <span class="meta">${esc(e.remaining)}</span>` : ''}<br>${esc(linesText(e.lines))}</div>
+            <div><strong${plainHint(plainText(e.statuses))}>${esc(e.name)}</strong>${metaText(e) ? ` <span class="meta">${esc(metaText(e))}</span>` : ''}<br>${esc(linesText(e.lines))}</div>
         </li>`).join('')}</ul>` : ''}
         ${others.length ? `<p class="also">${esc(t('CAG.Also', { names: others.join(', ') }))}</p>` : ''}
         ${saves.map((e, i) => `<div class="save" data-index="${i}">
@@ -928,7 +1150,7 @@ Hooks.on('combatTurnChange', (combat, previous, current) => {
 // ── Combat tracker and token HUD ─────────────────────────────────────────────────────────────────
 
 function tooltipHTML(entries) {
-    return entries.map(e => `<p><strong>${esc(e.name)}</strong>: ${esc(linesText(e.lines))}</p>`).join('');
+    return entries.map(e => `<p><strong>${esc(e.name)}</strong>${e.by ? ` (${esc(t('CAG.By', { name: e.by }))})` : ''}: ${esc(linesText(e.lines))}</p>`).join('');
 }
 
 Hooks.on('renderCombatTracker', (app, html) => {
@@ -995,6 +1217,7 @@ function renderTracker() {
 function effectChanged(effect) {
     const actor = actorOf(effect);
     GlanceWindow.refresh(actor);
+    StillOnWindow.refresh();
     if (actor?.inCombat) renderTracker();
 }
 for (const hook of ['createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) Hooks.on(hook, effectChanged);
@@ -1018,6 +1241,14 @@ Hooks.once('init', () => {
             GlanceWindow.open(actor);
             return true;
         }
+    });
+    game.keybindings.register(MODULE_ID, 'stillOn', {
+        name: 'CAG.Still.Title', hint: 'CAG.Still.Hint', editable: [], restricted: true,
+        onDown: () => { StillOnWindow.open(); return true; }
+    });
+    game.settings.register(MODULE_ID, 'afterFight', {
+        name: 'CAG.Still.AfterFight', hint: 'CAG.Still.AfterFightHint',
+        scope: 'world', config: true, type: Boolean, default: true
     });
     game.settings.register(MODULE_ID, 'audience', {
         name: 'CAG.Setting.Audience.Name',
@@ -1051,6 +1282,8 @@ Hooks.once('ready', () => {
     if (module) module.api = {
         /** Opens the window for an actor, or the selected token's. */
         open: (actor = canvas.tokens?.controlled[0]?.actor) => GlanceWindow.open(actor),
+        /** Opens the list of everything still on anyone, for the GM: 'party', 'scene' or 'world'. */
+        openStillOn: scope => StillOnWindow.open(scope),
         /** An actor's effects with what they do to rolls, as text. */
         describe: actor => summaryFor(actor).map(e => ({ name: e.name, text: linesText(e.lines), save: e.save }))
     };
