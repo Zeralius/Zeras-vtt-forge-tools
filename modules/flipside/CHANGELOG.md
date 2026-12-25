@@ -2,7 +2,7 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
-## Unreleased
+## 0.2.1
 
 - **F sets ruler waypoints again** while you drag a token or measure. Flipside used to take the key.
 
