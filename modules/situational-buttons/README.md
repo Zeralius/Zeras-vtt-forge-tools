@@ -35,6 +35,6 @@ A bonus can be anything the field takes: `+1d4`, `-2`, `2d6`. For damage you can
 - There are no buttons for cover, because the system already does it: mark the token with *Half Cover*
   or *Three-Quarters Cover* and Dexterity saves get the bonus.
 - Same with Bless and others: if the spell's effect is already active on the character, the system
-  adds the die by itself. Look at the formula before you press the button.
+  adds the die by itself. The button then has a tick and can't be pressed, so nothing counts twice.
 - Rolls that skip the dialog have no buttons.
 - When damage has several types, the bonus goes with the first one, unless it names its own type.

@@ -83,6 +83,21 @@ export function litButtons(text, formulas, pressed = []) {
     return lit;
 }
 
+/**
+ * Whether an effect on the character already adds what a button would: the button's name is in the
+ * effect's ("Bless" in "Blessed"), and it changes this kind of roll by the same bonus. `effects` is
+ * [{ name, changes: [{ key, value }] }].
+ */
+export function isCounted({ name, formula }, effects, kind, skill = null) {
+    const terms = joinTerms(termsOf(formula)).toLowerCase();
+    const word = name.trim().toLowerCase();
+    return Boolean(word) && effects.some(effect => effect.name.toLowerCase().includes(word) && effect.changes.some(({ key, value }) => {
+        if (!key.includes(kind) || joinTerms(termsOf(value)).toLowerCase() !== terms) return false;
+        const only = /skills\.(\w+)/.exec(key)?.[1];
+        return !only || only === skill;
+    }));
+}
+
 /** Stored buttons that make sense: a name or a formula, and at least one kind of roll. */
 export function cleanPresets(list) {
     if (!Array.isArray(list)) return [];
@@ -127,6 +142,9 @@ Hooks.on('renderRollConfigurationDialog', (app, element) => {
     const state = pressed.get(app) ?? { on: [], focus: -1 };
     pressed.set(app, state);
     const lit = litButtons(input.value, presets.map(p => p.formula), state.on);
+    const subject = app.config.subject;
+    const actor = subject?.actor ?? subject;
+    const effects = [...(actor?.appliedEffects ?? [])].map(e => ({ name: e.name, changes: e.system?.changes ?? e.changes ?? [] }));
     const row = document.createElement('div');
     row.className = MODULE_ID;
     row.role = 'group';
@@ -136,6 +154,13 @@ Hooks.on('renderRollConfigurationDialog', (app, element) => {
         button.type = 'button';
         button.ariaPressed = String(lit[i]);
         button.append(preset.name, Object.assign(document.createElement('b'), { textContent: signed(preset.formula) }));
+        // The spell is already on the character and in the formula. Once more would count it twice.
+        if (isCounted(preset, effects, kind, app.config.skill)) {
+            button.disabled = true;
+            button.classList.add('counted');
+            button.append(Object.assign(document.createElement('i'), { className: 'fa-solid fa-check', inert: true }));
+            button.title = button.ariaLabel = t('SITB.Counted', { name: preset.name });
+        }
         button.addEventListener('click', event => {
             event.preventDefault();
             const field = element.querySelector('input[name="roll.0.situational"]');

@@ -20,5 +20,6 @@
   "SITB.Everyone": "Buttons for everyone",
   "SITB.EveryoneHint": "The buttons every player sees in the roll dialog.",
   "SITB.Mine": "My own buttons",
-  "SITB.MineHint": "More buttons that only you see, after the ones for everyone."
+  "SITB.MineHint": "More buttons that only you see, after the ones for everyone.",
+  "SITB.Counted": "{name} is active and already in the roll"
 }

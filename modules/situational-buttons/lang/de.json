@@ -20,5 +20,6 @@
   "SITB.Everyone": "Knöpfe für alle",
   "SITB.EveryoneHint": "Die Knöpfe, die alle im Würfelfenster sehen.",
   "SITB.Mine": "Meine eigenen Knöpfe",
-  "SITB.MineHint": "Weitere Knöpfe, die nur du siehst, nach denen für alle."
+  "SITB.MineHint": "Weitere Knöpfe, die nur du siehst, nach denen für alle.",
+  "SITB.Counted": "{name} ist aktiv und schon eingerechnet"
 }

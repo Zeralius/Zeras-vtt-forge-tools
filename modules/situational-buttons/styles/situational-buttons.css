@@ -9,3 +9,5 @@
 .situational-buttons-editor .preset .formula.invalid { border-color: #d33; outline: 1px solid #d33; }
 .situational-buttons-editor .preset .remove { width: 28px; height: 28px; padding: 0; }
 .situational-buttons-editor .add { width: auto; align-self: flex-start; }
+.situational-buttons button.counted { opacity: 1; background: #1f3a5c; border-color: #6ba6e8; color: #ffffff; }
+.situational-buttons button.counted i { margin: 0 0 0 5px; }
