@@ -11,3 +11,4 @@
 #macro-folder-wheel-overlay .slot.folder.hot { border-color: #ffffff; }
 #macro-folder-wheel-overlay .slot .name { max-width: 50px; overflow: hidden; font-size: 0.6875rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 #macro-folder-wheel-overlay .slot kbd { position: absolute; right: -6px; top: -6px; min-width: 16px; padding: 0 3px; border: none; border-radius: 8px; background: #121010; color: #f0ede8; font-size: 0.6875rem; line-height: 16px; text-align: center; box-shadow: none; }
+#macro-folder-wheel-overlay .slot.macro .name { position: absolute; top: calc(100% + 1px); left: 50%; max-width: 76px; translate: -50% 0; text-shadow: 0 0 3px #000000, 0 0 3px #000000; pointer-events: none; }

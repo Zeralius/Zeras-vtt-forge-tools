@@ -145,7 +145,10 @@ class Wheel {
         button.ariaLabel = this.#label(entry);
         const macro = entry.type === 'macro' ? game.macros.get(entry.id) : null;
         const folder = entry.type === 'folder' ? game.folders.get(entry.id) : null;
-        if (macro) button.append(Object.assign(document.createElement('img'), { src: macro.img, alt: '' }));
+        if (macro) {
+            button.append(Object.assign(document.createElement('img'), { src: macro.img, alt: '' }),
+                Object.assign(document.createElement('span'), { className: 'name', textContent: entry.name }));
+        }
         else button.append(Object.assign(document.createElement('i'), { className: `fa-solid ${folder ? 'fa-folder' : 'fa-ellipsis'}`, inert: true }));
         if (folder) {
             const name = Object.assign(document.createElement('span'), { className: 'name', textContent: entry.name });
