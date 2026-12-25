@@ -7,6 +7,8 @@ Whatever sits under a version heading here gets pulled into that version's GitHu
 - Understands "1 gold and 5 silver" and "3 gold pieces", in German too.
 - "Not enough" is readable on every background now: bold with a sign, no longer dark red.
 
+- Payments everyone can read go into the diary of the new module Evening Log.
+
 ## 0.1.0
 
 - First version. A button next to the coins on a D&D 5e sheet pays or receives an amount typed as

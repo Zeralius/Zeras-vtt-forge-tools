@@ -1,0 +1,15 @@
+{
+  "FOF.Side.foe": "Feind",
+  "FOF.Side.friend": "Freund",
+  "FOF.Side.neutral": "Neutral",
+  "FOF.Side.secret": "Geheim",
+  "FOF.Setting.tokens": "Abzeichen auf Tokens",
+  "FOF.Setting.tokensHint": "Ein Stern für Feinde, ein Kreis für Freunde und ein Quadrat für neutrale Kreaturen, oben rechts auf jedem Token.",
+  "FOF.Setting.size": "Größe der Abzeichen",
+  "FOF.Setting.sizeHint": "Sie wachsen und schrumpfen mit der Karte.",
+  "FOF.Size.small": "Klein",
+  "FOF.Size.medium": "Mittel",
+  "FOF.Size.large": "Groß",
+  "FOF.Setting.tracker": "Abzeichen in der Kampfübersicht",
+  "FOF.Setting.trackerHint": "Dieselben Formen vor den Namen."
+}

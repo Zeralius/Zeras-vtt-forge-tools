@@ -1,0 +1,2 @@
+.evening-log-form { display: grid; gap: 0.4rem; }
+.evening-log-form textarea { width: 100%; resize: vertical; }

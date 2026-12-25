@@ -1,0 +1,4 @@
+.friend-or-foe-icon { width: 0.95em; height: 0.95em; margin-right: 0.3em; vertical-align: -0.1em; overflow: visible; }
+.friend-or-foe-icon > * { stroke: #ffffff; stroke-width: 2.5; stroke-linejoin: round; paint-order: stroke; fill: #3b3838; }
+.friend-or-foe-icon.foe > * { fill: #b8440f; }
+.friend-or-foe-icon.friend > * { fill: #1f5f9e; }

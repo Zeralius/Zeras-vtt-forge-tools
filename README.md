@@ -24,6 +24,8 @@ with a specific system say so.
 | [Hover Notes](modules/hover-notes) | `hover-notes` | Any | 0.1.0 |
 | [Target Picker](modules/target-picker) | `target-picker` | D&D 5e | 0.1.0 |
 | [Hit Buttons](modules/hit-buttons) | `hit-buttons` | D&D 5e | 0.1.0 |
+| [Evening Log](modules/evening-log) | `evening-log` | Any | 0.1.0 |
+| [Friend or Foe](modules/friend-or-foe) | `friend-or-foe` | Any | 0.1.0 |
 
 **HP & AC in Bar** puts the actual numbers inside the token's health bar, so you can read `45 / 50`
 straight off the canvas instead of opening a sheet or hovering. The AC sits on the bar as a small
@@ -75,6 +77,11 @@ goes straight onto whoever you pick.
 **Hit Buttons** puts the damage button right below each hit in the chat, next to the spell's effects and conditions for
 the target. A second button takes a spell's area off the map again.
 
+**Evening Log** notes down the scenes, pictures, handouts and fights of an evening by itself. At the end they are a
+journal page for everyone to turn into a diary, plus a page for the GM with where things stand and what comes next.
+
+**Friend or Foe** puts a star, circle or square on each token, so nobody has to tell red from green to know whose side it's on.
+
 ---
 
 ## Installing
@@ -120,6 +127,8 @@ Each module has its own manifest URL:
 | Hover Notes | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/hover-notes/module.json` |
 | Target Picker | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/target-picker/module.json` |
 | Hit Buttons | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/hit-buttons/module.json` |
+| Evening Log | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/evening-log/module.json` |
+| Friend or Foe | `https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/friend-or-foe/module.json` |
 
 Or grab a zip from the [releases page](https://github.com/Zeralius/Zeras-vtt-forge-tools/releases)
 and drop the extracted folder into `Data/modules/`.

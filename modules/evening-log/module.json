@@ -1,0 +1,36 @@
+{
+  "id": "evening-log",
+  "title": "Evening Log",
+  "description": "Notes down the scenes, pictures, handouts and fights of an evening by itself, and turns them into a journal page to write in.",
+  "authors": [
+    {
+      "name": "Zeralius"
+    }
+  ],
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "esmodules": [
+    "scripts/evening-log.js"
+  ],
+  "styles": [
+    "styles/evening-log.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "path": "lang/de.json"
+    }
+  ],
+  "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
+  "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/evening-log/module.json",
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/evening-log-v0.1.0/evening-log.zip"
+}

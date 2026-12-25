@@ -18,6 +18,8 @@ const situational = await loadModule('situational-buttons');
 const hover = await loadModule('hover-notes');
 const picker = await loadModule('target-picker');
 const hits = await loadModule('hit-buttons');
+const evening = await loadModule('evening-log');
+const sides = await loadModule('friend-or-foe');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -327,7 +329,7 @@ for (const id of listModuleIds({ includeBundle: false })) {
         const used = new Set();
         for (const script of manifest.esmodules ?? []) {
             const source = fs.readFileSync(path.join(moduleDir(id), script), 'utf8');
-            for (const [, key] of source.matchAll(/['"`]([A-Z][A-Z0-9]+\.[A-Za-z0-9]+)['"`]/g)) used.add(key);
+            for (const [, key] of source.matchAll(/['"`]([A-Z][A-Z0-9]+(?:\.[A-Za-z0-9]+)+)['"`]/g)) used.add(key);
         }
         assert.ok(used.size > 0, 'expected the scripts to use some translated strings');
         for (const language of manifest.languages) {
@@ -1071,4 +1073,106 @@ test('hit-buttons: who an attack hit, and when damage is offered', () => {
 
 test('hit-buttons: conditions without levels and without what is none by the rules', () => {
     assert.deepEqual(hits.plainConditions({ prone: {}, burning: { pseudo: true }, exhaustion: { levels: 6 }, stunned: {} }), ['prone', 'stunned']);
+});
+
+test('hit-buttons: a save set by hand goes before the rolled one, and taken back it no longer counts', () => {
+    const rolled = new Map([['a', 'failure'], ['b', 'success']]);
+    const all = hits.mergeOutcomes(rolled, { x: { token: 'a', outcome: 'success' }, y: { token: 'c', outcome: 'failure' }, z: { token: 'b', outcome: null } });
+    assert.deepEqual([...all], [['a', 'success'], ['b', 'success'], ['c', 'failure']]);
+    assert.equal(rolled.get('a'), 'failure', 'dnd5e keeps its own list');
+    assert.equal(hits.mergeOutcomes(rolled).size, 2);
+});
+
+test('hit-buttons: effects go to who failed, or to all who saved if the spell says so', () => {
+    const targets = [{ token: 'a' }, { token: 'b' }, { token: 'c' }];
+    const outcomes = new Map([['a', 'failure'], ['b', 'success']]);
+    assert.deepEqual(hits.whoIsAffected(targets, outcomes).map(x => x.token), ['a']);
+    assert.deepEqual(hits.whoIsAffected(targets, outcomes, true).map(x => x.token), ['a', 'b']);
+});
+
+test('conditions-at-a-glance: leftovers are picked up, not part of the creature', () => {
+    const actorUuid = 'Actor.a';
+    assert.equal(glance.isLeftover({ statuses: ['poisoned'], actorUuid }), true);
+    assert.equal(glance.isLeftover({ temporary: true, actorUuid }), true);
+    assert.equal(glance.isLeftover({ ours: true, actorUuid }), true);
+    assert.equal(glance.isLeftover({ origin: 'Actor.b.Item.bless', actorUuid }), true);
+    assert.equal(glance.isLeftover({ origin: 'Actor.a.Item.armour', actorUuid }), false);
+    assert.equal(glance.isLeftover({ origin: 'Actor.ab.Item.x', actorUuid }), true, 'another actor whose id starts the same');
+    assert.equal(glance.isLeftover({ actorUuid }), false);
+    const entries = [{ party: true, here: false }, { party: false, here: true, fought: true }];
+    assert.equal(glance.inScope(entries, 'party').length, 1);
+    assert.equal(glance.inScope(entries, 'fight')[0], entries[1]);
+    assert.equal(glance.inScope(entries, 'world').length, 2);
+});
+
+test('evening-log: repeated entries and fights are one line', () => {
+    const entries = [];
+    evening.addEntry(entries, { at: 1, type: 'journal', uuid: 'J', to: ['Ana'], everyone: false });
+    evening.addEntry(entries, { at: 2, type: 'journal', uuid: 'J', to: ['Kai'], everyone: false });
+    assert.equal(entries.length, 1);
+    assert.deepEqual(entries[0].to, ['Ana', 'Kai']);
+    evening.addEntry(entries, { at: 3, type: 'fight', id: 'f', foes: [['Goblin', 3]], over: false });
+    evening.addEntry(entries, { at: 4, type: 'scene', uuid: 'S' });
+    evening.addEntry(entries, { at: 5, type: 'fight', id: 'f', foes: [['Goblin', 1], ['Ogre', 1]], over: true });
+    assert.equal(entries.length, 3);
+    assert.deepEqual(entries[1], { at: 3, type: 'fight', id: 'f', foes: [['Goblin', 3], ['Ogre', 1]], over: true });
+    evening.addEntry(entries, { at: 6, type: 'paid', text: '5 gp' });
+    evening.addEntry(entries, { at: 7, type: 'paid', text: '5 gp' });
+    assert.equal(entries.length, 5, 'paying the same twice is two payments');
+    evening.addEntry(entries, { at: 8, type: 'paid', id: 'm', text: '1 gp' });
+    evening.addEntry(entries, { at: 8, type: 'paid', id: 'm', text: '1 gp' });
+    assert.equal(entries.length, 6, 'seen by two windows of one GM');
+    assert.deepEqual(evening.countNames(['Goblin', 'Ogre', 'Goblin']), [['Goblin', 2], ['Ogre', 1]]);
+});
+
+test('evening-log: a letter for one player stays off the page for everyone', () => {
+    const [secret, open, scene] = [{ type: 'journal', everyone: false }, { type: 'picture', everyone: true }, { type: 'scene' }];
+    assert.deepEqual(evening.forEveryone([secret, open, scene]), [open, scene]);
+});
+
+test('evening-log: an evening counts as forgotten from its last entry on', () => {
+    const hour = 3600000;
+    assert.equal(evening.isForgotten({}, 100 * hour), false);
+    assert.equal(evening.isForgotten({ started: hour, entries: [{ at: 7 * hour }] }, 14 * hour), false);
+    assert.equal(evening.isForgotten({ started: hour, entries: [] }, 14 * hour), true);
+});
+
+test('friend-or-foe: three shapes, and a secret only for who may know', () => {
+    assert.equal(sides.sideOf(-1), 'foe');
+    assert.equal(sides.sideOf(0), 'neutral');
+    assert.equal(sides.sideOf(1), 'friend');
+    assert.equal(sides.sideOf(-2), null);
+    assert.equal(sides.sideOf(-2, { mayKnow: true }), 'secret');
+    assert.equal(sides.corners('foe', 10).length, 8);
+    assert.equal(sides.corners('neutral', 10).length, 4);
+    assert.deepEqual(sides.corners('foe', 10)[0], [0, -12], 'the star points up');
+    assert.equal(sides.badgeRadius(100, 100), 12);
+    assert.ok(sides.badgeRadius(100, 30) < 8, 'smaller on something tiny');
+});
+
+test('dice-ledger: a ledger goes into another world once, with its players', () => {
+    const tally = n => ({ 20: { rolled: { 1: n }, dropped: {} } });
+    const from = { names: { old: 'Ana', older: 'Ana too' }, sessions: [
+        { id: 's1', name: 'One', started: '2026-01-01', ended: '2026-01-02', public: { old: tally(2), older: tally(3) }, private: {}, blind: {} },
+        { id: 's2', name: 'Two', started: '2026-02-01', ended: null, public: { old: tally(1) }, private: {}, blind: {} }
+    ] };
+    const file = ledger.readLedgerFile(JSON.stringify(ledger.exportLedger(from, '2026-02-02')));
+    const to = { names: {}, sessions: [] };
+    assert.equal(ledger.importLedger(to, file, { old: 'new', older: 'new' }), 2);
+    assert.equal(to.sessions[0].public.new[20].rolled[1], 5, 'two old users are one player now');
+    assert.equal(ledger.importLedger(to, file, { old: 'new' }), 0, 'the same file twice adds nothing');
+    from.sessions[1].ended = '2026-02-03';
+    from.sessions[1].public.old[20].rolled[1] = 9;
+    assert.equal(ledger.importLedger(to, ledger.exportLedger(from), { old: 'new' }), 1, 'the session that was still running');
+    assert.equal(to.sessions[1].public.new[20].rolled[1], 9);
+    assert.equal(ledger.readLedgerFile('{"type":"else"}'), null);
+    assert.equal(ledger.readLedgerFile('no json'), null);
+});
+
+test('dice-ledger: broken counts in a file are left out, and names are no formulas in a spreadsheet', () => {
+    const to = { names: {}, sessions: [] };
+    ledger.importLedger(to, { sessions: [{ id: 'x', public: { u: { 6: { rolled: { 1: 2, 9: 4, 2: 'many' } }, 999999: { rolled: { 1: 1 } } } } }] });
+    assert.deepEqual(to.sessions[0].public.u, { 6: { rolled: { 1: 2 }, dropped: {} } });
+    const table = ledger.ledgerTable({ names: { u: '=HYPERLINK("x")' }, sessions: [{ name: 'A;B', started: '2026-01-01T00:30', public: { u: { 6: { rolled: { 1: 2 }, dropped: { 1: 1 } } } }, private: {}, blind: {} }] }, ['a'], ';');
+    assert.equal(table.split('\r\n')[1], `"A;B";2026-01-01;"'=HYPERLINK(""x"")";public;6;1;2;1`);
 });

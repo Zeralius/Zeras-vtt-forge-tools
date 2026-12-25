@@ -200,6 +200,8 @@ async function announce(doc, kind, amount, result, note, values) {
     await ChatMessage.create({
         content: `<div class="${MODULE_ID}-card">${lines.map(line => `<p>${esc(line)}</p>`).join('')}</div>`,
         speaker: ChatMessage.getSpeaker({ actor }),
+        // For Evening Log, which writes payments into the diary.
+        flags: { [MODULE_ID]: { text: lines.slice(0, note ? 2 : 1).join(' – ') } },
         whisper
     });
 }

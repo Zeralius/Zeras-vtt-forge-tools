@@ -1,0 +1,15 @@
+{
+  "FOF.Side.foe": "Foe",
+  "FOF.Side.friend": "Friend",
+  "FOF.Side.neutral": "Neutral",
+  "FOF.Side.secret": "Secret",
+  "FOF.Setting.tokens": "Badges on tokens",
+  "FOF.Setting.tokensHint": "A star for foes, a circle for friends and a square for neutral creatures, in the top right corner of each token.",
+  "FOF.Setting.size": "Badge size",
+  "FOF.Setting.sizeHint": "They grow and shrink with the map.",
+  "FOF.Size.small": "Small",
+  "FOF.Size.medium": "Medium",
+  "FOF.Size.large": "Large",
+  "FOF.Setting.tracker": "Badges in the combat tracker",
+  "FOF.Setting.trackerHint": "The same shapes in front of the names."
+}
