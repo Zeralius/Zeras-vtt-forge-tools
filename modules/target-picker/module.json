@@ -1,0 +1,45 @@
+{
+  "id": "target-picker",
+  "title": "Target Picker",
+  "description": "Pick who you attack or cast at right in the D&D 5e roll dialog: a list of the tokens you can see, with their distance and whether they are in range. No targeting tool needed.",
+  "authors": [
+    {
+      "name": "Zeralius"
+    }
+  ],
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {}
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/target-picker.js"
+  ],
+  "styles": [
+    "styles/target-picker.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "path": "lang/de.json"
+    }
+  ],
+  "url": "https://github.com/Zeralius/Zeras-vtt-forge-tools",
+  "manifest": "https://raw.githubusercontent.com/Zeralius/Zeras-vtt-forge-tools/main/modules/target-picker/module.json",
+  "download": "https://github.com/Zeralius/Zeras-vtt-forge-tools/releases/download/target-picker-v0.1.0/target-picker.zip"
+}

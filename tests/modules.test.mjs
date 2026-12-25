@@ -16,6 +16,7 @@ const seeAs = await loadModule('see-as-player');
 const wheel = await loadModule('macro-folder-wheel');
 const situational = await loadModule('situational-buttons');
 const hover = await loadModule('hover-notes');
+const picker = await loadModule('target-picker');
 
 test('meows-kit: a whole grid of 50 or more keeps the scene as it is', () => {
     const fit = meows.fitGrid({ width: 2000, height: 1500, gridSize: 100, gridOffsetX: 7, gridOffsetY: 3 });
@@ -852,6 +853,19 @@ test('situational-buttons: one d4 lights one button, the one that was pressed', 
     assert.deepEqual(situational.litButtons('', formulas, [2, 9]), [false, false, false], 'cleared by hand');
 });
 
+test('situational-buttons: a button is counted when the effect adds the same bonus to this roll', () => {
+    const bless = { name: 'Bless', formula: '+1d4' };
+    const blessed = { name: 'Blessed', changes: [{ key: 'system.bonuses.abilities.save', value: '1d4' }, { key: 'system.bonuses.mwak.attack', value: '1d4' }] };
+    assert.equal(situational.isCounted(bless, [blessed], 'attack'), true);
+    assert.equal(situational.isCounted(bless, [blessed], 'check'), false);
+    assert.equal(situational.isCounted({ name: 'Bane', formula: '-1d4' }, [blessed], 'attack'), false);
+    assert.equal(situational.isCounted({ name: 'Bless', formula: '+1d6' }, [blessed], 'attack'), false, 'another bonus');
+    assert.equal(situational.isCounted({ name: '', formula: '+1d4' }, [blessed], 'attack'), false);
+    const guided = [{ name: 'Stealth Guidance', changes: [{ key: 'system.skills.ste.bonuses.check', value: '1d4' }] }];
+    assert.equal(situational.isCounted({ name: 'Guidance', formula: '1d4' }, guided, 'check', 'ste'), true);
+    assert.equal(situational.isCounted({ name: 'Guidance', formula: '1d4' }, guided, 'check', 'prc'), false);
+});
+
 test('situational-buttons: stored rows without a bonus or a kind of roll are left out', () => {
     assert.deepEqual(situational.cleanPresets([{ name: ' Bless ', formula: ' +1d4 ', on: ['save', 'nonsense'] }, { name: 'x', formula: '', on: ['save'] }, { name: 'y', formula: '2', on: [] }, null]),
         [{ name: 'Bless', formula: '+1d4', on: ['save'] }]);
@@ -908,4 +922,102 @@ test('the bundle lists every module except the ones left out on purpose', () => 
     const known = listModuleIds({ includeBundle: false });
     assert.deepEqual(NOT_IN_BUNDLE.filter(id => !known.includes(id)), []);
     assert.deepEqual([...listed, ...NOT_IN_BUNDLE].sort(), known);
+});
+
+
+// ── Target Picker ────────────────────────────────────────────────────────────────────────────────
+
+test('target-picker: sides follow the dispositions, and only friend and foe have one', () => {
+    assert.equal(picker.sideOf(1, -1), 'enemy');
+    assert.equal(picker.sideOf(-1, -1), 'ally');
+    assert.equal(picker.sideOf(1, 0), 'neutral');
+    assert.equal(picker.sideOf(1, -2), 'neutral', 'a secret disposition stays secret');
+});
+
+test('target-picker: only what is aimed at someone asks for a target', () => {
+    const aimed = options => picker.isAimed({ type: 'save', affects: 'creature', template: '', units: 'ft', ...options });
+    assert.equal(aimed(), true);
+    assert.equal(aimed({ template: 'sphere' }), false, 'areas are placed');
+    assert.equal(aimed({ units: 'self' }), false);
+    assert.equal(aimed({ affects: 'self' }), false);
+    assert.equal(aimed({ type: 'attack' }), false, 'asks in its roll dialog');
+    assert.equal(aimed({ type: 'heal', affects: '' }), true);
+    assert.equal(aimed({ type: 'utility', affects: '' }), false);
+    assert.equal(aimed({ type: 'summon' }), false);
+});
+
+test('target-picker: clicking replaces a single target and fills up several', () => {
+    assert.deepEqual(picker.pick([], 'a', 1), ['a']);
+    assert.deepEqual(picker.pick(['a'], 'b', 1), ['b']);
+    assert.deepEqual(picker.pick(['a'], 'a', 1), []);
+    assert.deepEqual(picker.pick(['a', 'b'], 'a', 1), ['a'], 'one of two set before');
+    assert.deepEqual(picker.pick(['a'], 'b', 3), ['a', 'b']);
+    assert.equal(picker.pick(['a', 'b', 'c'], 'd', 3), null);
+    assert.deepEqual(picker.pick(['a', 'b', 'c'], 'b', 3), ['a', 'c']);
+    assert.deepEqual(picker.pick(['a', 'b'], 'c', null), ['a', 'b', 'c']);
+});
+
+test('target-picker: old targets stay only where they make sense', () => {
+    const list = [{ id: 'foe', side: 'enemy', state: 'in' }, { id: 'far', side: 'enemy', state: 'out' }, { id: 'friend', side: 'ally', state: 'in' }];
+    assert.deepEqual(picker.stillFit(list, { type: 'attack', limit: 1 }), ['foe']);
+    assert.deepEqual(picker.stillFit(list, { type: 'heal', limit: 1 }), ['friend']);
+    assert.deepEqual(picker.stillFit(list, { type: 'utility', limit: 1 }), [], 'too many to guess');
+    assert.deepEqual(picker.stillFit(list, { type: 'save', limit: null }), ['foe']);
+    assert.deepEqual(picker.stillFit([{ id: 'x', side: 'enemy', state: 'in', dead: true }], { type: 'attack', limit: 1 }), []);
+});
+
+test('target-picker: in range, at long range and out of it', () => {
+    const bow = { value: 150, long: 600 };
+    assert.equal(picker.rangeState(150, bow), 'in');
+    assert.equal(picker.rangeState(155, bow), 'long');
+    assert.equal(picker.rangeState(605, bow), 'out');
+    assert.equal(picker.rangeState(10, { value: 5 }), 'out');
+    assert.equal(picker.rangeState(1000, null), 'in');
+    assert.equal(picker.rangeState(null, bow), 'in', 'no token of the caster on the map');
+});
+
+test('target-picker: distance runs between the nearest squares', () => {
+    const at = (x, y, n = 1) => ({ x: x * 100, y: y * 100, w: n * 100, h: n * 100 });
+    assert.deepEqual(picker.nearestPoints(at(0, 0), at(3, 0), 100), [{ x: 50, y: 50 }, { x: 350, y: 50 }]);
+    assert.deepEqual(picker.nearestPoints(at(0, 1), at(1, 0, 3), 100), [{ x: 50, y: 150 }, { x: 150, y: 150 }], 'next to a huge one');
+    assert.deepEqual(picker.nearestPoints(at(5, 5), at(0, 0, 2), 100), [{ x: 550, y: 550 }, { x: 150, y: 150 }]);
+});
+
+test('target-picker: who can be hit comes first, then the likely side, then the nearest', () => {
+    const list = [
+        { name: 'friend', side: 'ally', state: 'in', distance: 5 }, { name: 'far foe', side: 'enemy', state: 'out', distance: 90 },
+        { name: 'foe', side: 'enemy', state: 'in', distance: 30 }, { name: 'near foe', side: 'enemy', state: 'in', distance: 10 },
+        { name: 'corpse', side: 'enemy', state: 'in', distance: 5, dead: true }
+    ];
+    assert.deepEqual(picker.sortTargets(list, true).map(t => t.name), ['near foe', 'foe', 'friend', 'far foe', 'corpse']);
+    assert.equal(picker.sortTargets(list, false)[0].name, 'friend');
+});
+
+test('target-picker: beams by level, rays by slot', () => {
+    assert.deepEqual([1, 5, 11, 17, 20].map(level => picker.attacksOf('eldritch-blast', { level })), [1, 2, 3, 4, 4]);
+    assert.equal(picker.attacksOf('scorching-ray'), 3);
+    assert.equal(picker.attacksOf('scorching-ray', { scaling: 2 }), 5);
+    assert.equal(picker.attacksOf('fire-bolt', { level: 20 }), 1);
+});
+
+test('target-picker: Sculpt Spells for evocations, Careful Spell for saves', () => {
+    const fireball = { features: ['sculpt-spells', 'careful-spell'], spell: true, school: 'evo', save: true, level: 3, charisma: 4 };
+    assert.equal(picker.shelterOf(fireball).id, 'sculpt');
+    assert.equal(picker.shelterOf(fireball).count, 4);
+    assert.equal(picker.shelterOf({ ...fireball, school: 'con' }).id, 'careful');
+    assert.equal(picker.shelterOf({ ...fireball, features: ['careful-spell'], charisma: -1 }).count, 1);
+    assert.equal(picker.shelterOf({ ...fireball, features: [] }), null);
+    assert.equal(picker.shelterOf({ ...fireball, spell: false }), null, 'a dragon breathes on everyone');
+});
+
+test('target-picker: the nearest allies start out safe, the caster only where the rules allow', () => {
+    const list = [{ id: 'far', side: 'ally', distance: 30 }, { id: 'me', side: 'ally', self: true, distance: 0 }, { id: 'near', side: 'ally', distance: 5 }, { id: 'foe', side: 'enemy', distance: 5 }];
+    assert.deepEqual(picker.safeAtFirst(list, { count: 1, self: false }), ['near']);
+    assert.deepEqual(picker.safeAtFirst(list, { count: null, self: true }), ['me', 'near', 'far']);
+});
+
+test('target-picker: damage goes to the next attack without any, natural 1s last', () => {
+    assert.equal(picker.nextShot([{ done: true }, { fumble: true }, {}]), 2);
+    assert.equal(picker.nextShot([{ done: true }, { fumble: true }]), 1);
+    assert.equal(picker.nextShot([{ done: true }]), -1);
 });
