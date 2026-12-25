@@ -124,6 +124,20 @@ export function offersDamage(targets, roll, known = true) {
     return !known || !targets.length || whoIsHit(targets, roll).length > 0;
 }
 
+/**
+ * Whether two effects are the same spell twice, which doesn't stack: the same name and the same
+ * bonuses. Effects are { name, changes: [{ key, value }] }.
+ */
+export function isTwin(a, b) {
+    const bonuses = ({ changes }) => changes.map(({ key, value }) => `${key}=${value}`).sort().join('\n');
+    return a.changes.length > 0 && a.name.trim().toLowerCase() === b.name.trim().toLowerCase() && bonuses(a) === bonuses(b);
+}
+
+/** A spell's identifier as Conditions at a Glance writes it: "shield-of-faith" is "shieldOfFaith". */
+export function spellKey(identifier) {
+    return String(identifier ?? '').replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+}
+
 /** The conditions to choose from. Exhaustion counts in levels, and the rest are no conditions by the rules. */
 export function plainConditions(types) {
     return Object.keys(types).filter(id => !types[id].pseudo && !types[id].levels);
@@ -134,6 +148,10 @@ export function plainConditions(types) {
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const setting = key => game.settings.get(MODULE_ID, key);
+const number = n => new Intl.NumberFormat(game.i18n.lang).format(n);
+
+/** Whether this user can see a token. A GM knows about all of them. */
+const canSee = token => token.isVisible || game.user.isGM;
 
 const aimed = activity => Boolean(activity) && isAimed({
     type: activity.type,
@@ -208,7 +226,7 @@ function candidates(activity, mode) {
     const caster = casterOf(activity.actor);
     const harmful = HARMFUL.includes(activity.type);
     const range = rangeOf(activity, mode);
-    const list = canvas.tokens.placeables.filter(token => token.actor && (token.isVisible || token.isTargeted)
+    const list = canvas.tokens.placeables.filter(token => token.actor && (token.isVisible || (game.user.isGM && token.isTargeted))
         && !(token === caster && (harmful || activity.target?.affects?.type === 'enemy'))
     ).map(token => describe(token, caster, range));
     return sortTargets(list, harmful);
@@ -225,9 +243,13 @@ const open = new Map();
 
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
 
+const symbol = name => make('i', { className: `fa-solid ${name}`, inert: true });
+/** Friend and foe as a picture too, for everyone who can't go by the colour. */
+const SIDES = { ally: 'fa-handshake-simple', enemy: 'fa-swords' };
+
 /** What there is to know about a token besides its name. */
 function notesOf({ token, distance, state, self, dead }) {
-    const notes = [self ? t('TPICK.You') : distance == null ? '' : `${distance} ${canvas.scene.grid.units}`.trim()];
+    const notes = [self ? t('TPICK.You') : distance == null ? '' : `${number(distance)} ${canvas.scene.grid.units}`.trim()];
     if (dead) notes.push(t('TPICK.Dead'));
     else if (state !== 'in') notes.push(t(state === 'long' ? 'TPICK.Long' : 'TPICK.Out'));
     if (token.document.hidden) notes.push(t('TPICK.Hidden'));
@@ -236,25 +258,30 @@ function notesOf({ token, distance, state, self, dead }) {
 
 function row(entry, { picked, key = entry.token?.id, notes = notesOf(entry), disabled = false, icon = 'fa-bullseye', onPick }) {
     const { token, name, side, state, dead } = entry;
-    const button = make('button', { type: 'button', className: `${side} ${state}${dead ? ' dead' : ''}`, disabled, title: name });
+    const button = make('button', { type: 'button', className: `${side} ${state}${dead ? ' dead' : ''}`, disabled, title: [name, ...notes].join('\n') });
     button.dataset.key = key;
     button.ariaPressed = String(picked);
 
     const src = token?.document.texture.src ?? CONST.DEFAULT_TOKEN;
     const video = foundry.helpers.media.VideoHelper.hasVideoExtension(src);
     const text = make('span', {});
-    text.append(make('b', { textContent: name }), make('small', { textContent: notes.join(' · ') }));
+    const small = make('small', {});
+    if (SIDES[side]) small.append(symbol(SIDES[side]), ' ');
+    small.append(notes.join(' · '));
+    text.append(make('b', { textContent: name }), small);
     button.append(video ? make('video', { src }) : make('img', { src, alt: '' }), text);
-    if (picked) button.append(make('i', { className: `fa-solid ${icon}`, inert: true }));
+    if (picked) button.append(symbol(icon));
     button.ariaLabel = [name, t(`TPICK.Side.${side}`), ...notes].join(', ');
 
     button.addEventListener('click', event => { event.preventDefault(); onPick(); });
-    // Three bandits look the same in a list, so the one under the mouse lights up on the map.
+    // Three bandits look the same in a list, so the one under the mouse, or reached with Tab, lights up on the map.
     const hover = on => {
         if (token && !token.destroyed && token.isVisible) token[on ? '_onHoverIn' : '_onHoverOut'](new PointerEvent('pointerover'), { hoverOutOthers: on });
     };
     button.addEventListener('pointerenter', () => hover(true));
     button.addEventListener('pointerleave', () => hover(false));
+    button.addEventListener('focus', () => hover(true));
+    button.addEventListener('blur', () => hover(false));
     return button;
 }
 
@@ -280,26 +307,43 @@ function swap(old, section) {
 }
 
 function setTargets(ids) {
-    for (const token of [...game.user.targets]) if (!ids.includes(token.id)) token.setTarget(false, { releaseOthers: false });
-    for (const id of ids) {
-        const token = canvas.tokens.get(id);
-        if (token && !game.user.targets.has(token)) token.setTarget(true, { releaseOthers: false });
+    const now = [...game.user.targets].map(token => token.id);
+    if (now.length === ids.length && ids.every(id => now.includes(id))) return;
+    // All at once: one by one, everybody at the table would get a message for each.
+    canvas.tokens.setTargets(ids, { mode: 'replace' });
+}
+
+/**
+ * Lets go of targets that can't be: ones a player no longer sees, ones out of range when that's not
+ * allowed, and more than the chosen slot has, whichever way they were set.
+ */
+function dropMisfits(activity, range, limit) {
+    const caster = casterOf(activity.actor);
+    const now = [...game.user.targets];
+    let fit = now.filter(canSee);
+    if (setting('strict')) fit = fit.filter(token => !token.actor || describe(token, caster, range).state !== 'out');
+    // Someone may well roll one attack against several, so only spells are held to their number.
+    if (activity.type !== 'attack' && limit && fit.length > limit) {
+        fit = fit.slice(0, limit);
+        ui.notifications.warn(t('TPICK.Full', { count: limit }));
     }
+    if (fit.length < now.length) setTargets(fit.map(token => token.id));
 }
 
 /** The list of everyone in reach, for one dialog. */
 function targetList(app, activity) {
     const mode = app.element.querySelector('[name="attackMode"]')?.value ?? app.config?.attackMode ?? '';
-    const list = candidates(activity, mode);
-    if (!list.length) return null;
     const limit = limitOf(activity);
     const range = rangeOf(activity, mode);
+    dropMisfits(activity, range, limit);
+    const list = candidates(activity, mode);
+    if (!list.length) return null;
     const targets = [...game.user.targets].map(token => token.id);
-    const volley = activity.type === 'attack' ? volleyOf(app.config, app.message) : null;
-    const title = volley && volley.shots.length < volley.total
-        ? t('TPICK.Attack', { n: volley.shots.length + 1, total: volley.total })
-        : t(targets.length ? 'TPICK.Target' : 'TPICK.PickOne');
-    const reach = range && `${[range.value, range.long].filter(Boolean).join('/')} ${canvas.scene.grid.units}`;
+    const volley = activity.type === 'attack' ? volleyOf(originOf(app.config, app.message)) : null;
+    const title = !volley ? t(targets.length ? 'TPICK.Target' : 'TPICK.PickOne')
+        : volley.shots.length >= volley.total ? t('TPICK.AllRolled', { total: volley.total })
+        : [t('TPICK.Attack', { n: volley.shots.length + 1, total: volley.total }), ...(targets.length ? [] : [t('TPICK.PickOne')])].join(': ');
+    const reach = range && `${[range.value, range.long].filter(Boolean).map(number).join('/')} ${canvas.scene.grid.units}`;
     return listOf({
         title,
         count: limit > 1 ? `${targets.length} / ${limit}` : targets.length > 1 ? String(targets.length) : '',
@@ -326,7 +370,7 @@ function attachTargets(app, activity) {
     if (!open.has(app) && game.user.targets.size) {
         const mode = app.config?.attackMode ?? '';
         const [caster, range] = [casterOf(activity().actor), rangeOf(activity(), mode)];
-        const list = [...game.user.targets].filter(token => token.actor).map(token => ({ id: token.id, ...describe(token, caster, range) }));
+        const list = [...game.user.targets].filter(token => token.actor && canSee(token)).map(token => ({ id: token.id, ...describe(token, caster, range) }));
         setTargets(stillFit(list, { type: activity().type, limit: limitOf(activity()) }));
     }
     attach(app, () => targetList(app, activity()));
@@ -395,8 +439,8 @@ Hooks.on('dnd5e.postAttackRollConfiguration', (rolls, config, dialog, message) =
     // What the roll is compared with, for "hit" or "miss" on the card.
     const ac = targets?.length === 1 ? targets[0].ac ?? undefined : undefined;
     for (const roll of rolls) roll.options.target = ac;
-    const volley = rolls.length ? volleyOf(config, message) : null;
-    if (volley && volley.shots.length < volley.total) rolling.set(config.subject, { volley, token: targets?.[0]?.token ?? null });
+    const volley = rolls.length ? volleyOf(originOf(config, message)) : null;
+    if (volley && volley.shots.length < volley.total) rolling.set(config.subject, volley.id);
 });
 
 Hooks.on('dnd5e.preUseActivity', (activity, usage, dialog) => {
@@ -412,8 +456,12 @@ Hooks.on('renderActivityUsageDialog', app => {
 
 Hooks.on('dnd5e.preCreateUsageMessage', (activity, message) => {
     if (!setting('enabled') || !aimed(activity)) return;
-    updateMessage(message.data);
-    if (helps(activity)) foundry.utils.setProperty(message.data, `flags.${MODULE_ID}.apply`, true);
+    const count = updateMessage(message.data)?.length ?? 0;
+    if (!helps(activity)) return;
+    // Without the window more can be targeted than the spell allows. Which ones it meant is on the card to choose.
+    const limit = limitOf(activity);
+    if (count && !(limit && count > limit)) foundry.utils.setProperty(message.data, `flags.${MODULE_ID}.apply`, true);
+    else if (!count) ui.notifications.warn(t('TPICK.NobodyPicked', { name: activity.item.name }));
 });
 
 
@@ -435,10 +483,23 @@ async function applyEffect(card) {
     const activity = card.getAssociatedActivity?.({ scaled: true });
     const effect = activity && helps(activity) ? activity.applicableEffects[0].effect : null;
     if (!effect) return;
-    for (const target of targetsOf(card)) {
+    await Promise.all(targetsOf(card).map(target => {
         const actor = actorOf(target);
-        if (actor?.isOwner) await putOn(card, effect, actor);
-    }
+        return actor?.isOwner && mayHelp(card, target, actor) ? putOn(card, effect, actor) : null;
+    }));
+}
+
+/**
+ * Whether a cast may put its effect on someone just like that. The GM's Foundry does it for the
+ * players, and players write their own items, so theirs only goes onto their own side. For anyone
+ * else the effect stays on the card, for the GM.
+ */
+function mayHelp(card, target, actor) {
+    if (card.author?.isGM || actor.testUserPermission(card.author, 'OWNER')) return true;
+    const { scene, token, actor: id } = card.speaker;
+    const own = game.scenes.get(scene)?.tokens.get(token) ?? game.actors.get(id)?.prototypeToken;
+    const other = (target.token && fromUuidSync(target.token, { strict: false })) || actor.prototypeToken;
+    return sideOf(own?.disposition ?? 0, other?.disposition ?? 0) === 'ally';
 }
 
 /** The targets written down in a chat card. dnd5e 5 and older kept them in a flag. */
@@ -453,9 +514,23 @@ function actorOf(target) {
 async function putOn(card, effect, actor) {
     const tray = customElements.get('effect-application');
     if (!tray) return;
+    // The same spell doesn't count twice. One set by hand in Conditions at a Glance makes way for the
+    // real one, which ends with the concentration; one from another caster stays, and is enough.
+    const key = spellKey(card.getAssociatedItem?.()?.system.identifier);
+    const active = actor.effects.filter(e => !e.disabled && !e.duration?.expired);
+    const byHand = active.filter(e => key && e.flags?.['conditions-at-a-glance']?.key === key).map(e => e.id);
+    const plain = e => ({ name: e.name, changes: e.system?.changes ?? e.changes ?? [] });
+    const own = copiesOf(effect, actor);
+    if (active.some(e => !byHand.includes(e.id) && !own.includes(e) && isTwin(plain(e), plain(effect)))) return;
+    // In a second window of the same GM it may be gone already.
+    if (byHand.length) await actor.deleteEmbeddedDocuments('ActiveEffect', byHand).catch(() => {});
     const element = new tray();
     element.chatMessage = card;
-    await element._applyEffectToActor(effect, actor);
+    const made = await element._applyEffectToActor(effect, actor);
+    // A GM with Foundry open in two windows does it in both. Then each takes its own back, except the first.
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const twins = copiesOf(effect, actor).map(e => e.id).sort();
+    if (made?.id && twins.length > 1 && twins.includes(made.id) && twins[0] !== made.id) await made.delete();
 }
 
 Hooks.on('createChatMessage', card => { if (card.flags?.[MODULE_ID]?.apply) applyEffect(card); });
@@ -468,9 +543,7 @@ Hooks.on('updateChatMessage', (card, changes) => { if (changes.flags?.[MODULE_ID
 // Here the next attack's dialog follows the last one, each with a target of its own. Closing one
 // stops; the button on the card goes on from there.
 
-/** Per spell card: { total, shots: [{ token, total, critical, fumble, done }] }. */
-const volleys = new Map();
-/** The attack of a volley being rolled right now, by its activity. */
+/** The spell card whose next attack is being rolled right now, by its activity. */
 const rolling = new WeakMap();
 
 /** The id of the spell card a roll belongs to. */
@@ -478,26 +551,44 @@ const originOf = (config, message) => message?.data?.system?.origin
     ?? message?.data?.flags?.dnd5e?.originatingMessage ?? message?.data?.['flags.dnd5e.originatingMessage']
     ?? config?.event?.target?.closest?.('[data-message-id]')?.dataset.messageId;
 
-const volleyOf = (config, message) => volleys.get(originOf(config, message)) ?? null;
-
-Hooks.on('dnd5e.postUseActivity', (activity, usage, results) => {
-    if (!setting('enabled') || activity.type !== 'attack' || !results.message?.id) return;
-    const details = activity.actor.system.details ?? {};
+/**
+ * What a spell card's attacks have come to: { id, total, shots }, or null when it's only one attack.
+ * Read from the chat each time, so it's still right after a reload and nothing has to be kept.
+ */
+function volleyOf(id) {
+    const card = setting('enabled') ? game.messages.get(id) : null;
+    const activity = card && !card.isRoll ? card.getAssociatedActivity?.() : null;
+    if (activity?.type !== 'attack') return null;
+    const details = activity.actor?.system.details ?? {};
     const total = attacksOf(activity.item.system.identifier, {
-        level: Number(details.level || activity.actor.system.attributes?.spell?.level || details.cr) || 1,
-        scaling: Number(usage.scaling) || 0
+        level: Number(details.level || activity.actor?.system.attributes?.spell?.level || details.cr) || 1,
+        scaling: Number(card.system?.scaling ?? card.flags?.dnd5e?.scaling) || 0
     });
-    if (total > 1) volleys.set(results.message.id, { id: results.message.id, total, shots: [] });
-});
+    if (total < 2) return null;
+    const shots = game.messages.contents.filter(m => m !== card && isAttack(m) && cardOrigin(m) === card).map(m => {
+        const [target] = targetsOf(m);
+        const token = target?.token ? fromUuidSync(target.token, { strict: false })?.object ?? null : null;
+        // A blind roll keeps its result to itself here too.
+        const seen = m.isContentVisible;
+        const { result } = outcomeOf(m);
+        return {
+            message: m.id, token,
+            name: token ? nameOf(token) : target?.name ?? t('TPICK.Nobody'),
+            total: seen ? result.total : '?', critical: seen && result.critical, fumble: seen && result.fumble,
+            done: Boolean(m.getFlag(MODULE_ID, 'done'))
+        };
+    });
+    return { id, total, shots };
+}
 
 Hooks.on('dnd5e.postRollAttack', (rolls, { subject }) => {
-    const shot = rolling.get(subject);
-    if (!shot) return;
+    const id = subject && rolling.get(subject);
+    if (!id) return;
     rolling.delete(subject);
-    const { volley, token } = shot;
-    volley.shots.push({ message: rolls[0].parent?.id, token, name: token ? nameOf(token) : t('TPICK.Nobody'), total: rolls[0].total, critical: rolls[0].isCritical, fumble: rolls[0].isFumble, done: false });
-    if (volley.shots.length >= volley.total) return;
-    subject.rollAttack({}, {}, { data: { system: { origin: volley.id }, 'flags.dnd5e.originatingMessage': volley.id } });
+    const volley = volleyOf(id);
+    // Without a card for this attack there's no telling how many are left.
+    if (!rolls[0].parent?.id || !volley || volley.shots.length >= volley.total) return;
+    subject.rollAttack({}, {}, { data: { system: { origin: id }, 'flags.dnd5e.originatingMessage': id } });
 });
 
 /** Damage dialogs of a volley: which of its attacks the damage is for. */
@@ -506,7 +597,7 @@ const damaging = new WeakMap();
 function aim(config, volley, index) {
     const shot = volley.shots[index];
     damaging.set(config, { volley, index });
-    setTargets(shot.token && !shot.token.destroyed ? [shot.token.id] : []);
+    setTargets(shot.token && canSee(shot.token) ? [shot.token.id] : []);
     // dnd5e goes by the last attack rolled, which may be another one than this.
     config.isCritical = shot.critical;
     for (const roll of config.rolls ?? []) (roll.options ??= {}).isCritical = shot.critical;
@@ -515,7 +606,7 @@ function aim(config, volley, index) {
 Hooks.on('dnd5e.preRollDamage', (config, dialog, message) => {
     if (!setting('enabled') || config.subject?.type !== 'attack') return;
     // From the button below an attack it's clear which one is meant.
-    const volley = config[FROM] ? null : volleyOf(config, message);
+    const volley = config[FROM] ? null : volleyOf(originOf(config, message));
     if (!volley?.shots.length) return;
     aim(config, volley, Math.max(0, nextShot(volley.shots)));
     if (dialog.options) delete dialog.options.defaultButton;
@@ -527,7 +618,7 @@ Hooks.on('renderRollConfigurationDialog', app => {
     attach(app, () => listOf({
         title: t('TPICK.DamageFor'),
         rows: volley.shots.map((shot, i) => row({
-            ...(shot.token && !shot.token.destroyed ? describe(shot.token, casterOf(app.config.subject.actor)) : { name: shot.name, side: 'neutral' }),
+            ...(shot.token && canSee(shot.token) ? describe(shot.token, casterOf(app.config.subject.actor)) : { name: shot.name, side: 'neutral' }),
             state: 'in', dead: shot.done
         }, {
             key: i,
@@ -548,9 +639,8 @@ Hooks.on('dnd5e.postDamageRollConfiguration', (rolls, config, dialog, message) =
     const chosen = damaging.get(config);
     if (!chosen || !rolls.length) return;
     const shot = chosen.volley.shots[chosen.index];
-    shot.done = true;
     markDone(shot.message);
-    updateMessage(message.data, shot.token && !shot.token.destroyed ? [shot.token] : []);
+    updateMessage(message.data, shot.token ? [shot.token] : []);
 });
 
 
@@ -582,7 +672,6 @@ function outcomeOf(card) {
 function markDone(id) {
     const card = game.messages.get(id);
     if (card?.isOwner && !card.getFlag(MODULE_ID, 'done')) card.setFlag(MODULE_ID, 'done', true);
-    for (const volley of volleys.values()) for (const shot of volley.shots) if (shot.message === id) shot.done = true;
 }
 
 async function rollDamageFor(card, event) {
@@ -634,6 +723,8 @@ Hooks.on('updateChatMessage', async (card, changes, options, userId) => {
     if (!setting('statuses') && !game.users.get(userId)?.isGM) return;
     const origin = cardOrigin(card);
     const known = plainConditions(CONFIG.DND5E.conditionTypes);
+    // Only what changed arrives, so a second "on" comes without it. The card has the whole.
+    const wants = (kind, id) => Boolean(card.getFlag(MODULE_ID, 'give')?.[kind]?.[id]?.on);
     const effects = effectsOf(card);
     // Players who aren't told the result can click on a miss too. Then it's done as asked, which gives nothing away.
     const { targets, result } = outcomeOf(card);
@@ -641,13 +732,13 @@ Hooks.on('updateChatMessage', async (card, changes, options, userId) => {
     for (const target of hit.length ? hit : targets) {
         const actor = actorOf(target);
         if (!actor?.isOwner) continue;
-        for (const [id, { on }] of Object.entries(wanted.statuses ?? {})) {
-            if (known.includes(id)) await actor.toggleStatusEffect(id, { active: on });
+        for (const id of Object.keys(wanted.statuses ?? {})) {
+            if (known.includes(id)) await actor.toggleStatusEffect(id, { active: wants('statuses', id) });
         }
-        for (const [id, { on }] of Object.entries(wanted.effects ?? {})) {
+        for (const id of Object.keys(wanted.effects ?? {})) {
             const effect = effects.find(e => e.id === id);
             if (!effect) continue;
-            if (on) await putOn(origin, effect, actor);
+            if (wants('effects', id)) await putOn(origin, effect, actor);
             else await actor.deleteEmbeddedDocuments('ActiveEffect', copiesOf(effect, actor).map(e => e.id));
         }
     }
@@ -657,17 +748,22 @@ Hooks.on('updateChatMessage', async (card, changes, options, userId) => {
 const effectsOf = card => (cardOrigin(card).getAssociatedActivity?.({ scaled: true }) ?? card.getAssociatedActivity?.())
     ?.applicableEffects?.map(e => e.effect).filter(Boolean) ?? [];
 
-const symbol = name => make('i', { className: `fa-solid ${name}`, inert: true });
 const picture = src => make('img', { src, alt: '' });
 
-function button(icon, label, onClick, props = {}) {
-    const element = make('button', { type: 'button', ...props });
+function button(key, icon, label, onClick, props = {}) {
+    const element = make('button', { type: 'button', ...props, title: props.title || label });
+    element.dataset.key = key;
+    // Otherwise Foundry takes Tab and letter keys from it for the map.
+    element.dataset.keyboardFocus = 'true';
     element.append(icon, make('span', { textContent: label }));
+    let busy = false;
     element.addEventListener('click', async event => {
         event.preventDefault();
         event.stopPropagation();
-        element.disabled = true;
-        try { await onClick(event); } finally { element.disabled = props.disabled ?? false; }
+        // Not disabled meanwhile, that would take the keyboard focus away.
+        if (busy) return;
+        busy = true;
+        try { await onClick(event); } finally { busy = false; }
     });
     return element;
 }
@@ -691,7 +787,7 @@ function attackActions(card, section, actions) {
 
     if (activity.damage?.parts?.length || activity.damage?.includeBase) {
         const done = card.getFlag(MODULE_ID, 'done');
-        actions.append(button(symbol(done ? 'fa-check' : 'fa-burst'), t(result.critical ? 'TPICK.CriticalDamage' : 'TPICK.Damage'),
+        actions.append(button('damage', symbol(done ? 'fa-check' : 'fa-burst'), t(result.critical ? 'TPICK.CriticalDamage' : 'TPICK.Damage'),
             event => rollDamageFor(card, event), { className: done ? 'done' : 'damage', title: done ? t('TPICK.DamageDone') : '' }));
     }
 
@@ -701,16 +797,17 @@ function attackActions(card, section, actions) {
         const toggle = (kind, id, name, img, has) => {
             // Poisoned by something else before: that isn't this attack's to take away.
             const foreign = has && !given[kind]?.[id]?.on;
-            const element = button(picture(img), name, () => give(card, kind, id, !has), {
+            const element = button(`${kind}.${id}`, picture(img), name, () => give(card, kind, id, !has), {
                 className: 'toggle', disabled: foreign, title: foreign ? t('TPICK.Already', { name }) : ''
             });
             element.ariaPressed = String(has);
+            if (has) element.append(symbol('fa-check'));
             return element;
         };
         for (const effect of effectsOf(card)) {
             actions.append(toggle('effects', effect.id, effect.name, effect.img, actors.every(actor => copiesOf(effect, actor).length)));
         }
-        const unfold = button(symbol('fa-person-falling-burst'), t('TPICK.Status'), () => {
+        const unfold = button('unfold', symbol('fa-person-falling-burst'), t('TPICK.Status'), () => {
             if (!unfolded.delete(card.id)) unfolded.add(card.id);
             redraw(card.id);
         });
@@ -742,18 +839,25 @@ function areasOf(card) {
 
 function areaActions(card, actions) {
     if (!areasOf(card).length) return;
-    actions.append(button(symbol('fa-eraser'), t('TPICK.RemoveArea'), async () => {
+    actions.append(button('area', symbol('fa-eraser'), t('TPICK.RemoveArea'), async () => {
         const areas = areasOf(card);
         if (areas.length) await areas[0].parent.deleteEmbeddedDocuments(areas[0].documentName, areas.map(area => area.id));
     }));
 }
 
-/** Draws the rows on screen again, all of them or those of one card. */
-function redraw(id = null) {
-    for (const old of document.querySelectorAll(`.${MODULE_ID}-card${id ? `[data-card="${id}"]` : ''}`)) {
+/** The button of a card's row that has the keyboard. */
+const focusedOn = id => document.activeElement?.closest?.(`.${MODULE_ID}-card[data-card="${id}"]`) ? document.activeElement.dataset.key : null;
+
+/** Draws the row of one card again, or of all cards that `which` picks. */
+function redraw(which) {
+    for (const old of document.querySelectorAll(`.${MODULE_ID}-card${typeof which === 'string' ? `[data-card="${which}"]` : ''}`)) {
         const card = game.messages.get(old.dataset.card);
-        if (card) old.replaceWith(followUp(card));
-        else old.remove();
+        if (!card) { old.remove(); continue; }
+        if (typeof which === 'function' && !which(card)) continue;
+        const key = old.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+        const section = followUp(card);
+        old.replaceWith(section);
+        if (key) section.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
     }
 }
 
@@ -762,14 +866,34 @@ Hooks.on('dnd5e.renderChatMessage', (card, html) => {
     // An area can be removed from the spell's card and from its damage, not from each saving throw.
     const spell = !card.isRoll || card.type === 'damage' || card.flags?.dnd5e?.roll?.type === 'damage';
     if (!isAttack(card) && !(spell && card.getAssociatedActivity?.()?.target?.template?.type)) return;
-    (html.querySelector('.message-content') ?? html).append(followUp(card));
+    const section = followUp(card);
+    (html.querySelector('.message-content') ?? html).append(section);
+    // The card is drawn anew after each click. Once it has replaced the old one, the keyboard goes on from the same button.
+    const key = focusedOn(card.id);
+    if (key) setTimeout(() => {
+        if (section.isConnected && document.activeElement === document.body) section.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
+    }, 50);
 });
+Hooks.on('deleteChatMessage', card => unfolded.delete(card.id));
 
-let drawing = null;
-for (const hook of ['createActiveEffect', 'deleteActiveEffect', 'createRegion', 'updateRegion', 'deleteRegion',
-    'createMeasuredTemplate', 'updateMeasuredTemplate', 'deleteMeasuredTemplate', 'canvasReady']) Hooks.on(hook, () => {
-    drawing ??= setTimeout(() => { drawing = null; redraw(); }, 100);
+/** What changed since the rows were drawn: these creatures' effects, the areas on the map. */
+const changed = { actors: new Set(), areas: false, timer: null };
+
+function redrawSoon() {
+    changed.timer ??= setTimeout(() => {
+        const { actors, areas } = changed;
+        Object.assign(changed, { actors: new Set(), areas: false, timer: null });
+        // A long evening has hundreds of cards, so only those it concerns.
+        redraw(card => (isAttack(card) ? actors.size > 0 && targetsOf(card).some(target => actors.has(actorOf(target)?.uuid)) : areas));
+    }, 100);
+}
+
+for (const hook of ['createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) Hooks.on(hook, effect => {
+    const actor = effect.parent?.documentName === 'Actor' ? effect.parent : effect.parent?.actor;
+    if (actor) { changed.actors.add(actor.uuid); redrawSoon(); }
 });
+for (const hook of ['createRegion', 'updateRegion', 'deleteRegion', 'createMeasuredTemplate', 'updateMeasuredTemplate',
+    'deleteMeasuredTemplate', 'canvasReady']) Hooks.on(hook, () => { changed.areas = true; redrawSoon(); });
 
 
 // ── Areas ────────────────────────────────────────────────────────────────────────────────────────
@@ -809,16 +933,21 @@ async function hitArea(activity, areas) {
     list = sortTargets(list, harmful);
 
     const { item, actor } = activity;
-    const shelter = shelterOf({
+    // Whoever is chosen freely, or healed, needs no feature to be left out. Healing would reach the enemies too.
+    const free = affects.choice || activity.type === 'heal';
+    const shelter = free ? { id: 'choice', count: null, self: true } : shelterOf({
         features: harmful ? actor.items.map(i => i.system.identifier) : [],
         spell: item.type === 'spell', school: item.system.school, save: activity.type === 'save',
         level: areas[0].flags?.dnd5e?.spellLevel ?? item.system.level ?? 0,
         charisma: actor.system.abilities?.cha?.mod ?? 0
-    }) ?? (affects.choice ? { id: 'choice', count: null, self: true } : null);
+    });
     const ids = list.map(entry => entry.token.id);
-    let safe = !shelter ? [] : harmful || shelter.id !== 'choice'
+    // "Up to six creatures": how many a free choice may take.
+    const most = free ? Number(affects.count) || null : null;
+    let safe = !shelter ? [] : harmful || !free
         ? safeAtFirst(list.map(({ token, side, self, distance }) => ({ id: token.id, side, self, distance })), shelter)
         : list.filter(entry => entry.side === 'enemy').map(entry => entry.token.id);
+    if (most) safe.push(...ids.filter(id => !safe.includes(id)).slice(most));
     const apply = () => setTargets(ids.filter(id => !safe.includes(id)));
     apply();
 
@@ -828,16 +957,19 @@ async function hitArea(activity, areas) {
             title: shelter.feature
                 ? t('TPICK.Shelter', { feature: actor.items.find(i => i.system.identifier === shelter.feature).name })
                 : t('TPICK.Choice'),
-            count: shelter.count ? `${safe.length} / ${shelter.count}` : '',
+            count: shelter.count ? `${safe.length} / ${shelter.count}` : most ? `${ids.length - safe.length} / ${most}` : '',
             remark: shelter.id === 'careful' ? t('TPICK.Cost') : '',
             rows: list.map(entry => {
                 const id = entry.token.id;
                 const hit = !safe.includes(id);
                 return row(entry, {
-                    picked: hit,
+                    // Marked is what the title and the count are about: who is kept safe, or who is affected.
+                    picked: shelter.feature ? !hit : hit,
+                    icon: shelter.feature ? 'fa-shield-halved' : undefined,
                     disabled: entry.self && !shelter.self,
-                    notes: [...notesOf(entry), t(hit ? 'TPICK.Hit' : 'TPICK.Safe')],
+                    notes: [t(hit ? 'TPICK.Hit' : 'TPICK.Safe'), ...notesOf(entry)],
                     onPick: () => {
+                        if (!hit && most && ids.length - safe.length >= most) return ui.notifications.warn(t('TPICK.Full', { count: most }));
                         const next = hit && shelter.count && safe.length >= shelter.count ? null : hit ? [...safe, id] : safe.filter(i => i !== id);
                         if (!next) return ui.notifications.warn(t('TPICK.NoMoreSafe', { count: shelter.count }));
                         safe = next;
@@ -900,22 +1032,27 @@ Hooks.on('targetToken', user => { if (user === game.user) refresh(); });
 
 // dnd5e keeps hits and misses from players unless told otherwise, and then nobody but the GM knows
 // whose damage to roll. This only changes what counts as unset: a choice the GM saved stays.
-Hooks.once('setup', () => {
+let ownDefault;
+function showResults() {
     const visibility = game.settings.settings.get('dnd5e.attackRollVisibility');
     if (!visibility) return;
-    visibility.default = 'all';
+    ownDefault ??= visibility.default;
+    visibility.default = setting('results') ? 'all' : ownDefault;
     // dnd5e's cards read a copy it made before.
     if (globalThis.dnd5e?.settings) dnd5e.settings.attackRollVisibility = game.settings.get('dnd5e', 'attackRollVisibility');
-});
+}
+Hooks.once('setup', showResults);
 
 Hooks.once('init', () => {
     const { BooleanField } = foundry.data.fields;
     const add = (key, scope, initial) => game.settings.register(MODULE_ID, key, {
-        name: `TPICK.Setting.${key}`, hint: `TPICK.Setting.${key}Hint`, scope, config: true, type: new BooleanField({ initial })
+        name: `TPICK.Setting.${key}`, hint: `TPICK.Setting.${key}Hint`, scope, config: true, type: new BooleanField({ initial }),
+        ...(key === 'results' ? { onChange: showResults } : {})
     });
     add('strict', 'world', false);
     add('effects', 'world', true);
     add('statuses', 'world', true);
+    add('results', 'world', true);
     add('enabled', 'user', true);
     add('cards', 'user', true);
     add('always', 'user', true);

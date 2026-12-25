@@ -83,15 +83,21 @@ export function litButtons(text, formulas, pressed = []) {
     return lit;
 }
 
+/** What the spells behind our own buttons are called. D&D 5e's effects are English in every language. */
+const SPELL_NAMES = [
+    ['bless', 'segnen'], ['bane', 'verderben'], ['guidance', 'göttliche führung'], ['bardic inspiration', 'bardische inspiration']
+];
+
 /**
  * Whether an effect on the character already adds what a button would: the button's name is in the
- * effect's ("Bless" in "Blessed"), and it changes this kind of roll by the same bonus. `effects` is
+ * effect's ("Bless" in "Blessed", also when the button says "Segnen"), and it changes this kind of roll by the same bonus. `effects` is
  * [{ name, changes: [{ key, value }] }].
  */
 export function isCounted({ name, formula }, effects, kind, skill = null) {
     const terms = joinTerms(termsOf(formula)).toLowerCase();
     const word = name.trim().toLowerCase();
-    return Boolean(word) && effects.some(effect => effect.name.toLowerCase().includes(word) && effect.changes.some(({ key, value }) => {
+    const words = SPELL_NAMES.find(names => names.includes(word)) ?? [word];
+    return Boolean(word) && effects.some(effect => words.some(w => effect.name.toLowerCase().includes(w)) && effect.changes.some(({ key, value }) => {
         if (!key.includes(kind) || joinTerms(termsOf(value)).toLowerCase() !== terms) return false;
         const only = /skills\.(\w+)/.exec(key)?.[1];
         return !only || only === skill;
@@ -126,7 +132,8 @@ const stored = setting => {
     return setting === 'everyone' && !list ? defaults() : cleanPresets(list);
 };
 
-const signed = formula => joinTerms(termsOf(formula)).replace(/^(?!-)/, '+').replace(/^-/, '−');
+/** For the button only: German dice are "1W4". The formula itself needs its "d". */
+const signed = formula => joinTerms(termsOf(formula)).replace(/^(?!-)/, '+').replace(/^-/, '−').replace(/(\d)d(?=\d)/g, `$1${t('SITB.Die')}`);
 
 /** Per dialog: the buttons pressed, so that of two with the same bonus the right one lights up. */
 const pressed = new WeakMap();

@@ -2,6 +2,11 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
+## Unreleased
+
+- Understands "1 gold and 5 silver" and "3 gold pieces", in German too.
+- "Not enough" is readable on every background now: bold with a sign, no longer dark red.
+
 ## 0.1.0
 
 - First version. A button next to the coins on a D&D 5e sheet pays or receives an amount typed as

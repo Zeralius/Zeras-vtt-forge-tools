@@ -1,6 +1,6 @@
 # Hover Notes
 
-Puts a note behind a word. Hover over the word and the note appears. For names your players keep
+Puts a note behind a word. Hover over the word, or reach it with Tab, and the note appears. For names your players keep
 forgetting, foreign words, or a reminder in your own prep.
 
 Requires Foundry VTT v13 or newer. Works with any game system.

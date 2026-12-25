@@ -45,6 +45,8 @@ function registerKeybindings() {
 function flipControlled(direction) {
     const tokens = canvas?.tokens?.controlled ?? [];
     if (!tokens.length) return false;
+    // While something is measured or a token dragged, F is Foundry's key for a ruler waypoint.
+    if (canvas.controls?.ruler?.active || canvas.activeLayer?._draggedToken) return false;
 
     if (!game.user.isGM && !game.settings.get(MODULE_ID, 'playersCanFlip')) {
         ui.notifications.warn(game.i18n.localize('FLIPSIDE.GMOnly'));

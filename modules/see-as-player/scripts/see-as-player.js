@@ -212,7 +212,10 @@ function toggle(on = !viewed) {
 const t = key => game.i18n.localize(key);
 
 function drawBanner() {
-    document.getElementById(`${MODULE_ID}-banner`)?.remove();
+    const old = document.getElementById(`${MODULE_ID}-banner`);
+    // Drawn anew at every change, so whoever is on it with the keyboard stays where they were.
+    const focused = old?.contains(document.activeElement) ? document.activeElement.localName : null;
+    old?.remove();
     if (!viewed) return;
     const banner = document.createElement('div');
     banner.id = `${MODULE_ID}-banner`;
@@ -232,6 +235,8 @@ function drawBanner() {
 
     const stop = document.createElement('button');
     stop.type = 'button';
+    // Otherwise Foundry takes Tab from it for the map.
+    stop.dataset.keyboardFocus = 'true';
     stop.append(Object.assign(document.createElement('i'), { className: 'fa-solid fa-xmark', inert: true }), t('SAP.Stop'));
     stop.addEventListener('click', () => seeAs(null));
     banner.append(label, stop);
@@ -241,6 +246,7 @@ function drawBanner() {
         banner.append(Object.assign(document.createElement('p'), { textContent: t('SAP.NoEyes') }));
     }
     document.body.append(banner);
+    if (focused) banner.querySelector(focused)?.focus();
 }
 
 Hooks.once('init', () => {

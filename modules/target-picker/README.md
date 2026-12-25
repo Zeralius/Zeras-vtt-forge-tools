@@ -20,7 +20,7 @@ Your pick is a normal Foundry target, so chat cards and animation modules work w
 ## Several beams
 
 Eldritch Blast and Scorching Ray ask *Attack 1 of 4*, *Attack 2 of 4* and so on, each with its own
-target. Close the dialog to stop; the *Attack* button on the card goes on from there. Then roll the
+target. Close the dialog to stop; the *Attack* button on the card goes on from there, also after a reload. Then roll the
 damage right below each hit.
 
 ## Below each hit
@@ -37,7 +37,7 @@ This works for players too, as long as a GM is online. The GM can turn that off 
 statuses*. Exhaustion isn't in the list, because it counts in levels.
 
 With this module on, players see hits, misses and the target's armour class on attack cards by default. D&D 5e
-hides them otherwise. To change it, open the system's visibility settings and pick another *Attack Result
+hides them otherwise. *Players see hits and misses* turns this off. For more choices, open the system's visibility settings and pick another *Attack Result
 Visibility*: *Show only results* keeps the armour class secret. With *Hide all*, players get the buttons below
 misses as well, because the buttons would give the result away.
 
@@ -48,13 +48,20 @@ evocations) or **Careful Spell** (for saves), a window shows who is in the area.
 safe, as many as the feature covers, and you can change it. Someone kept safe isn't targeted at all, so
 they neither save nor take damage. Without such a feature your friends are hit, and you get a warning.
 
+Healing areas like Mass Cure Wounds, and spells that let you choose, open the window too. Enemies start
+out left out of a healing.
+
 **Remove area**, on the spell's card and below its damage, takes the marking off the map again.
 
 ## Buffs
 
 Bless, Haste, Mage Armor and others that need no save go onto the chosen targets when you cast them.
 D&D 5e then adds the d4 to their attacks and saves by itself, and takes it away when your concentration
-ends. This works for other players' characters too, as long as a GM is online.
+ends. This works for other players' characters too, as long as a GM is online. What a player casts goes onto
+their own side only; for anyone else the effect stays on the card, for the GM.
+
+Bless never counts twice: one given in *Conditions at a Glance* makes way for the real one, and a second
+one from another caster isn't added.
 
 Spells with a save, like Bane, stay on the chat card, because they only count once the save fails. So do
 spells with several effects to choose from, like Guidance with one for each skill.

@@ -4,7 +4,7 @@ const MODULE_ID = 'hover-notes';
 //
 // The note is kept in the text itself, as an attribute Foundry shows as a tooltip on its own:
 //   <span data-hover-note="" data-tooltip-text="The note">word</span>
-// So there is nothing to work out when a text is shown, and the notes stay if this module goes.
+// So the notes stay if this module goes. While it's on, they can also be reached with Tab.
 
 
 // ── Pure helpers, no Foundry needed (tested in tests/modules.test.mjs) ─────────────────────────
@@ -145,6 +145,20 @@ async function edit(view) {
 
 
 // ── Foundry glue ─────────────────────────────────────────────────────────────────────────────────
+
+/** Lets Tab stop at the notes of a text on display. Only on the page: the text itself stays as it was written. */
+function reachable(root) {
+    for (const note of root?.querySelectorAll?.(`[${MARKER}]:not([tabindex])`) ?? []) {
+        if (note.closest('.ProseMirror')) continue;
+        note.tabIndex = 0;
+        note.dataset.keyboardFocus = 'true';
+        note.addEventListener('focus', () => game.tooltip.activate(note));
+        note.addEventListener('blur', () => game.tooltip.deactivate());
+    }
+}
+Hooks.on('renderApplicationV2', (app, element) => reachable(app.element ?? element));
+Hooks.on('renderApplication', (app, html) => reachable(html?.[0] ?? html));
+Hooks.on('renderChatMessageHTML', (message, html) => reachable(html));
 
 Hooks.on('getProseMirrorMenuItems', (menu, items) => {
     if (!menu.schema?.marks.span) return;

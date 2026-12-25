@@ -1,8 +1,8 @@
 {
   "DBT.Enabled": "Schaden nach Art aufteilen",
-  "DBT.EnabledHint": "Lässt über einem Token eine Zahl pro Schadensart aufsteigen, in der Farbe der Schadensart. Aus zeigt die eine Zahl des D&D-5e-Systems.",
+  "DBT.EnabledHint": "Lässt über einem Token eine Zahl pro Schadensart aufsteigen, in der Farbe der Schadensart. Ausgeschaltet erscheint nur die eine Zahl des D&D-5e-Systems.",
   "DBT.Names": "Schadensart dazuschreiben",
-  "DBT.NamesHint": "Schreibt die Schadensart neben die Zahl, etwa „−4 Feuer“. Ohne sie unterscheidet nur die Farbe.",
+  "DBT.NamesHint": "Schreibt die Schadensart neben die Zahl, etwa „−4 Feuer“. Sonst ist die Art nur an der Farbe zu erkennen.",
   "DBT.Size": "Größe der Zahlen (%)",
   "DBT.SizeHint": "Wie groß die Zahlen bei dir sind. Schwere Treffer sind immer größer als Kratzer."
 }

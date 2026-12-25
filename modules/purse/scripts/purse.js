@@ -69,7 +69,7 @@ export function parseCoins(text, words, fallback = 'gp') {
     const pattern = /(\d+(?:[.,]\d+)*|[.,]\d+)\s*(\p{L}*)/gu;
     const parts = [...source.matchAll(pattern)];
     // Whatever is left between the amounts may only be glue.
-    if (!parts.length || !/^[\s,;+&]*$/.test(source.replace(pattern, ' '))) return null;
+    if (!parts.length || !/^(?:[\s,;+&]|\b(?:and|und|pieces?|coins?|stücke?|münzen?)(?!\p{L}))*$/u.test(source.replace(pattern, ' '))) return null;
     const coins = {};
     for (const [, number, word] of parts) {
         const key = word ? (Object.hasOwn(words, word) ? words[word] : null) : (parts.length === 1 ? fallback : null);

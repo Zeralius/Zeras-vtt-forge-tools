@@ -91,6 +91,8 @@ class Wheel {
         this.opened = Date.now();
         this.start = { ...mouse };
         this.before = document.activeElement;
+        // Near the edge of the window the wheel moves in, and a slot can be under the mouse without anyone aiming.
+        this.aimed = false;
 
         this.element = document.createElement('div');
         this.element.id = `${MODULE_ID}-overlay`;
@@ -169,6 +171,7 @@ class Wheel {
     }
 
     #aim(event) {
+        if (Math.hypot(event.clientX - this.start.x, event.clientY - this.start.y) > 24) this.aimed = true;
         const i = slotAt(event.clientX - this.center.x, event.clientY - this.center.y, this.entries.length, this.r);
         if (i !== this.hot) this.heat(i);
     }
@@ -200,6 +203,7 @@ class Wheel {
     #turn(step) {
         const count = this.entries.length;
         const i = this.hot < 0 ? (step > 0 ? 0 : count - 1) : (this.hot + step + count) % count;
+        this.aimed = true;
         this.heat(i);
         this.buttons[i].focus({ preventScroll: true });
     }
@@ -250,7 +254,7 @@ export function openWheel(which) {
 async function toHotbar(folder) {
     const macro = await Macro.implementation.create({
         name: folder.name, type: 'script', img: 'icons/svg/circle.svg',
-        command: `game.modules.get('${MODULE_ID}')?.api.open('${folder.id}');`
+        command: `game.modules.get('${MODULE_ID}')?.api?.open('${folder.id}');`
     });
     if (macro) await game.user.assignHotbarMacro(macro);
 }
@@ -271,7 +275,7 @@ Hooks.once('init', () => {
         },
         // Held down, the wheel picks what the mouse is on when the key is let go.
         onUp: () => {
-            if (wheel && wheel.hot >= 0 && Date.now() - wheel.opened > 250) wheel.pick(wheel.hot);
+            if (wheel?.aimed && wheel.hot >= 0 && Date.now() - wheel.opened > 250) wheel.pick(wheel.hot);
             return false;
         }
     });

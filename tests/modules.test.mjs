@@ -861,9 +861,40 @@ test('situational-buttons: a button is counted when the effect adds the same bon
     assert.equal(situational.isCounted({ name: 'Bane', formula: '-1d4' }, [blessed], 'attack'), false);
     assert.equal(situational.isCounted({ name: 'Bless', formula: '+1d6' }, [blessed], 'attack'), false, 'another bonus');
     assert.equal(situational.isCounted({ name: '', formula: '+1d4' }, [blessed], 'attack'), false);
+    assert.equal(situational.isCounted({ name: 'Segnen', formula: '+1d4' }, [blessed], 'attack'), true, 'dnd5e names it in English');
+    assert.equal(situational.isCounted({ name: 'Verderben', formula: '-1d4' }, [blessed], 'attack'), false);
     const guided = [{ name: 'Stealth Guidance', changes: [{ key: 'system.skills.ste.bonuses.check', value: '1d4' }] }];
     assert.equal(situational.isCounted({ name: 'Guidance', formula: '1d4' }, guided, 'check', 'ste'), true);
     assert.equal(situational.isCounted({ name: 'Guidance', formula: '1d4' }, guided, 'check', 'prc'), false);
+});
+
+test('situational-buttons: the default buttons are recognised in both languages', () => {
+    for (const lang of ['en', 'de']) {
+        const texts = JSON.parse(fs.readFileSync(path.join(moduleDir('situational-buttons'), 'lang', `${lang}.json`), 'utf8'));
+        for (const [key, english] of Object.entries({ Bless: 'Bless', Bane: 'Bane', Guidance: 'Guidance', Bardic: 'Bardic Inspiration' })) {
+            const effect = { name: english, changes: [{ key: 'attack', value: '1d4' }] };
+            assert.equal(situational.isCounted({ name: texts[`SITB.${key}`], formula: '+1d4' }, [effect], 'attack'), true, `${key} in ${lang}`);
+        }
+    }
+});
+
+test('purse: words around the coins are fine, other words are not', () => {
+    const words = purse.coinWords({ gp: { label: 'Gold', abbreviation: 'gp' }, sp: { label: 'Silver', abbreviation: 'sp' } }, {});
+    assert.deepEqual(purse.parseCoins('1 gold and 5 silver', words), { gp: 1, sp: 5 });
+    assert.deepEqual(purse.parseCoins('1 gold und 5 silver', words), { gp: 1, sp: 5 });
+    assert.deepEqual(purse.parseCoins('3 gold pieces', words), { gp: 3 });
+    assert.equal(purse.parseCoins('3 gold andy', words), null);
+    assert.equal(purse.parseCoins('1 gold or 5 silver', words), null);
+});
+
+test('target-picker: the same spell twice is noticed, two spells are not', () => {
+    const bless = { name: 'Bless', changes: [{ key: 'a', value: '1d4' }, { key: 'b', value: '1d4' }] };
+    assert.equal(picker.isTwin(bless, { name: 'bless ', changes: [...bless.changes].reverse() }), true);
+    assert.equal(picker.isTwin(bless, { ...bless, name: 'Bane' }), false);
+    assert.equal(picker.isTwin(bless, { ...bless, changes: [{ key: 'a', value: '1d6' }] }), false);
+    assert.equal(picker.isTwin({ name: 'Mark', changes: [] }, { name: 'Mark', changes: [] }), false, 'two rangers, two marks');
+    assert.equal(picker.spellKey('shield-of-faith'), 'shieldOfFaith');
+    for (const key of ['bless', 'hunters-mark', 'faerie-fire', 'bestow-curse']) assert.ok(picker.spellKey(key) in glance.SPELLS, key);
 });
 
 test('situational-buttons: stored rows without a bonus or a kind of roll are left out', () => {

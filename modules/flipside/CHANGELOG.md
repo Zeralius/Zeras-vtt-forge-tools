@@ -2,6 +2,10 @@
 
 Whatever sits under a version heading here gets pulled into that version's GitHub release notes.
 
+## Unreleased
+
+- **F sets ruler waypoints again** while you drag a token or measure. Flipside used to take the key.
+
 ## 0.2.0
 
 - **The new image comes out the right size.** The flip used to spring back to the old image's
