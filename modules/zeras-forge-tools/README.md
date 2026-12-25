@@ -3,10 +3,19 @@
 Install this and Foundry will offer to install these modules along with it:
 
 - `conditions-at-a-glance`
+- `damage-by-type`
 - `dice-ledger`
+- `evening-log`
 - `flipside`
+- `friend-or-foe`
+- `hit-buttons`
+- `hover-notes`
 - `hp-in-bar`
+- `macro-folder-wheel`
 - `purse`
+- `see-as-player`
+- `situational-buttons`
+- `target-picker`
 
 It has no code of its own. Once the others are installed you can disable or uninstall this one
 and they'll keep working.
