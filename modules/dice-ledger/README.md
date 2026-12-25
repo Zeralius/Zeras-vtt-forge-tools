@@ -58,6 +58,12 @@ Tested on Foundry 14.370 with dnd5e 6.1.1: plain and modified rolls, advantage, 
 coins and Fate dice, whispered, blind and self rolls from the GM and a player, and dnd5e
 ability checks, saves and skills rolled from the actor.
 
+## Taking it with you
+
+The GM can **Export** the ledger as a file to keep, or as a table for a spreadsheet. **Import** adds the file's sessions
+to another world and asks which old player is which new one. Sessions that are there already are left alone.
+Both files hold private and blind rolls too.
+
 ## Settings
 
 | Setting | Default | What it does |

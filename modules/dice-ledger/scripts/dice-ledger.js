@@ -174,6 +174,82 @@ export function dieSizes(tally) {
     return [...sizes].filter(f => f <= MAX_FACES).sort((a, b) => (b === 20) - (a === 20) || a - b);
 }
 
+/** What is saved to a file: every session that has ended, or all of them, with the names in them. */
+export function exportLedger(ledger, at = new Date().toISOString()) {
+    return { type: 'dice-ledger', version: LEDGER_VERSION, exported: at, names: ledger.names,
+        // One still running goes along as it stands, and is replaced when a later file has all of it.
+        sessions: ledger.sessions.map(s => ({ ...s, ended: s.ended ?? at, ...(s.ended ? {} : { unfinished: true }) })) };
+}
+
+/** Only whole counts of real faces; a file may have been edited by hand. */
+function cleanTally(tally, users) {
+    const out = {};
+    for (const [user, sizes] of Object.entries(tally ?? {})) {
+        const clean = {};
+        for (const [faces, entry] of Object.entries(sizes ?? {})) {
+            if (!(Number(faces) >= 2 && Number(faces) <= MAX_FACES)) continue;
+            const part = kind => Object.fromEntries(Object.entries(entry?.[kind] ?? {})
+                .filter(([face, n]) => Number(face) >= 1 && Number(face) <= Number(faces) && Number.isInteger(n) && n > 0));
+            clean[faces] = { rolled: part('rolled'), dropped: part('dropped') };
+        }
+        // Two old users can be one player now.
+        const id = users[user] ?? user;
+        out[id] = mergeTallies({ x: out[id] ?? {} }, { x: clean }).x ?? {};
+    }
+    return out;
+}
+
+/**
+ * Puts a file's sessions into a ledger. `users` says which old user id is which now. Sessions that
+ * are here already stay as they are, so the same file twice adds nothing. Returns how many came in.
+ */
+export function importLedger(ledger, file, users = {}) {
+    let added = 0;
+    for (const session of file.sessions) {
+        const known = ledger.sessions.findIndex(s => s.id === session.id);
+        if (known >= 0 && !(ledger.sessions[known].unfinished && !session.unfinished)) continue;
+        const clean = {
+            id: String(session.id), name: String(session.name ?? ''), started: session.started ?? null, ended: session.ended ?? file.exported ?? session.started ?? null,
+            ...(session.unfinished ? { unfinished: true } : {}),
+            public: cleanTally(session.public, users), private: cleanTally(session.private, users), blind: cleanTally(session.blind, users)
+        };
+        if (known >= 0) ledger.sessions[known] = clean; else ledger.sessions.push(clean);
+        added++;
+    }
+    for (const [id, name] of Object.entries(file.names ?? {})) ledger.names[users[id] ?? id] ??= String(name);
+    ledger.sessions.sort((a, b) => String(a.started).localeCompare(String(b.started)));
+    return added;
+}
+
+/** What a file holds, or null if it isn't one of ours. */
+export function readLedgerFile(text) {
+    try {
+        const file = JSON.parse(text);
+        return file?.type === 'dice-ledger' && Array.isArray(file.sessions) && file.sessions.every(s => s?.id) ? file : null;
+    } catch { return null; }
+}
+
+/** The counts as a table for a spreadsheet, one line per face. `head` names the columns. */
+export function ledgerTable(ledger, head, separator = ',') {
+    const cell = value => {
+        let text = String(value ?? '');
+        // A name like "=1+1" would be a formula in there.
+        if (typeof value !== 'number' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+        return /["\n\r]/.test(text) || text.includes(separator) ? `"${text.replaceAll('"', '""')}"` : text;
+    };
+    // The day it was at the table, not in Greenwich.
+    const day = at => { const d = new Date(at ?? NaN); return isNaN(d) ? '' : [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+    const rows = [head];
+    for (const session of ledger.sessions) for (const part of ['public', 'private', 'blind']) {
+        for (const [user, sizes] of Object.entries(session[part])) for (const [faces, { rolled, dropped }] of Object.entries(sizes)) {
+            for (const [face, count] of Object.entries(rolled)) {
+                rows.push([session.name, day(session.started), ledger.names[user] ?? user, part, Number(faces), Number(face), count, dropped?.[face] ?? 0]);
+            }
+        }
+    }
+    return rows.map(row => row.map(cell).join(separator)).join('\r\n');
+}
+
 function foundryClone(value) {
     return globalThis.foundry?.utils?.deepClone ? foundry.utils.deepClone(value) : structuredClone(value);
 }
@@ -389,6 +465,69 @@ async function deleteSession(id) {
     });
 }
 
+// ── To a file and back ───────────────────────────────────────────────────────────────────────────
+
+const fileName = ending => `${MODULE_ID}-${game.world.id}-${new Date().toISOString().slice(0, 10)}.${ending}`;
+
+/** Asks which file to make. Both hold private and blind rolls too, so this is for the GM only. */
+async function exportFile() {
+    if (!game.user.isGM) return;
+    const t = key => game.i18n.localize(key);
+    const kind = await foundry.applications.api.DialogV2.wait({
+        window: { title: t('DICELEDGER.Export') },
+        content: `<p>${t('DICELEDGER.ExportAsk')}</p><p class="hint">${t('DICELEDGER.ExportPrivate')}</p>`,
+        buttons: [
+            { action: 'json', label: t('DICELEDGER.ExportKeep'), icon: 'fas fa-file-export', default: true },
+            { action: 'csv', label: t('DICELEDGER.ExportTable'), icon: 'fas fa-table' }
+        ],
+        rejectClose: false
+    });
+    if (!['json', 'csv'].includes(kind)) return;
+    await flush();
+    const ledger = readLedger();
+    for (const user of game.users) if (ledger.names[user.id]) ledger.names[user.id] = user.name;
+    if (kind === 'json') return foundry.utils.saveDataToFile(JSON.stringify(exportLedger(ledger)), 'application/json', fileName('json'));
+    // Where the comma is the decimal sign, spreadsheets expect semicolons.
+    const separator = (1.5).toLocaleString(game.i18n.lang).includes(',') ? ';' : ',';
+    const head = ['Session', 'Date', 'Player', 'Visibility', 'Die', 'Face', 'Rolled', 'Dropped'].map(key => t(`DICELEDGER.Column.${key}`));
+    // The mark at the front tells Excel that it's Unicode.
+    foundry.utils.saveDataToFile(`\uFEFF${ledgerTable(ledger, head, separator)}`, 'text/csv', fileName('csv'));
+}
+
+/** Reads a file and asks once who is who, since the counts belong to user ids of another world. */
+async function importFile() {
+    if (!canManage()) return ui.notifications.warn(game.i18n.localize('DICELEDGER.NotRecorder'));
+    const t = key => game.i18n.localize(key);
+    const esc = foundry.utils.escapeHTML;
+    const picked = await new Promise(resolve => {
+        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json' });
+        input.addEventListener('change', () => resolve(input.files[0]));
+        input.addEventListener('cancel', () => resolve(null));
+        input.click();
+    });
+    if (!picked) return;
+    const file = readLedgerFile(await foundry.utils.readTextFromFile(picked));
+    if (!file) return ui.notifications.error(t('DICELEDGER.ImportBad'));
+    const old = [...new Set(file.sessions.flatMap(s => ['public', 'private', 'blind'].flatMap(part => Object.keys(s[part] ?? {}))))];
+    const rows = old.map(id => {
+        const name = String(file.names?.[id] ?? t('DICELEDGER.UnknownPlayer'));
+        const now = game.users.get(id) ?? game.users.find(user => user.name === name);
+        return `<div class="form-group"><label>${esc(name)}</label><select name="${esc(id)}">
+            <option value="">${esc(game.i18n.format('DICELEDGER.ImportKeep', { name }))}</option>
+            ${game.users.map(user => `<option value="${user.id}"${user === now ? ' selected' : ''}>${esc(user.name)}</option>`).join('')}</select></div>`;
+    });
+    const users = await foundry.applications.api.DialogV2.prompt({
+        window: { title: t('DICELEDGER.Import') },
+        content: `<p>${esc(game.i18n.format('DICELEDGER.ImportWho', { count: file.sessions.length }))}</p>${rows.join('')}`,
+        ok: { label: t('DICELEDGER.Import'), callback: (event, button) => Object.fromEntries([...button.form.querySelectorAll('select')].filter(s => s.value).map(s => [s.name, s.value])) },
+        rejectClose: false
+    });
+    if (!users || typeof users !== 'object') return;
+    let added = 0;
+    await mutate(ledger => { added = importLedger(ledger, file, users); return added ? undefined : false; });
+    ui.notifications.info(game.i18n.format('DICELEDGER.Imported', { count: added, known: file.sessions.length - added }));
+}
+
 // A GM arriving without a session running gets a nudge, since nothing is counted until one is.
 Hooks.once('ready', () => {
     if (!game.user.isGM || !game.settings.get(MODULE_ID, 'remind')) return;
@@ -462,7 +601,9 @@ class LedgerWindow extends foundry.applications.api.ApplicationV2 {
         actions: {
             start: () => startSession(),
             end: () => endSession(),
-            delete: function () { return this.deleteSelected(); }
+            delete: function () { return this.deleteSelected(); },
+            export: () => exportFile(),
+            import: () => importFile()
         }
     };
 
@@ -540,6 +681,8 @@ class LedgerWindow extends foundry.applications.api.ApplicationV2 {
                        <button type="button" data-action="start"><i class="fas fa-play"></i> ${t('DICELEDGER.StartNew')}</button>`
                     : `<button type="button" data-action="start"><i class="fas fa-play"></i> ${t('DICELEDGER.Start')}</button>`}
                 ${this.view.session === 'all' ? '' : `<button type="button" data-action="delete"><i class="fas fa-trash"></i> ${t('DICELEDGER.Delete')}</button>`}
+                ${ledger.sessions.length ? `<button type="button" data-action="export"><i class="fas fa-file-export"></i> ${t('DICELEDGER.Export')}</button>` : ''}
+                <button type="button" data-action="import"><i class="fas fa-file-import"></i> ${t('DICELEDGER.Import')}</button>
             </div>`;
 
         div.innerHTML = `
